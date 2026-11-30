@@ -72,7 +72,8 @@ public with sharing class PromoXAccountTransactionsController {
             Set<String> seenReferenceIds = new Set<String>();
             for (Promotion_Account_Transactions__c t : transactions) {
                 if (!last4ByProgress.containsKey(t.Promotion_Rule_Progress__c)) continue;
-                String refKey = String.isNotBlank(t.Transaction_Reference_Id__c) ? t.Transaction_Reference_Id__c : t.Id;
+                //String refKey = String.isNotBlank(t.Transaction_Reference_Id__c) ? t.Transaction_Reference_Id__c : t.Id;
+                String refKey = String.ValueOf(t.Transaction_Reference_Id__c);
                 if (seenReferenceIds.contains(refKey)) continue;
                 seenReferenceIds.add(refKey);
 
