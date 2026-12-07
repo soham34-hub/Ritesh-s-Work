@@ -417,6 +417,11 @@ export default class PromoEnrollmentAction extends LightningElement {
                 return !!this.selectedReasonCode;
             }
 
+            // US2245824 - blank Promo Code does not block Save/Submit for Force Enroll
+            if (api === 'Req_Promo_Code__c' && this.isPromoCodeOptional) {
+                return true;
+            }
+
             if (api === 'Req_Promo_Code__c') {
                 return !!this.promoCodeValue;
             }
@@ -466,6 +471,11 @@ export default class PromoEnrollmentAction extends LightningElement {
     }
 
     get showPromoCode() {
+        return this.activeAction === 'ENROLL';
+    }
+
+    // US2245824 - Promo Code is optional for Force Enroll
+    get isPromoCodeOptional() {
         return this.activeAction === 'ENROLL';
     }
 

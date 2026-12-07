@@ -133,7 +133,9 @@
                         <template if:true={showPromoCode}>
                            <div class="slds-form-element slds-m-bottom_medium">
                               <label class="slds-form-element__label">
+                                 <template if:false={isPromoCodeOptional}>
                                  <abbr class="slds-required" title="required">*</abbr>
+                                 </template>
                                  Promo Code
                               </label>
                               <div class="slds-form-element__control">
