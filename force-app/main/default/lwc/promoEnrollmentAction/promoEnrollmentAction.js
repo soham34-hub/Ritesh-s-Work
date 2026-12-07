@@ -629,6 +629,8 @@ export default class PromoEnrollmentAction extends LightningElement {
         // this.isSaved = false;
         // this.isDirty = false;
         await this.fetchHeaderData();
+        // Acct Status Override: every Force Activity attempt starts unchecked
+        this.forceStatusActive = false;
         console.log('fire off open activity');
         console.log('process ', row);
         console.log('isSaved', this.isSaved);
@@ -797,6 +799,8 @@ export default class PromoEnrollmentAction extends LightningElement {
         // Reset first
         this.promoCodeValue = '';
         await this.fetchHeaderData();
+        // Acct Status Override: every Force Activity attempt starts unchecked
+        this.forceStatusActive = false;
 
 
         // ------------------------------------------------------------
@@ -985,6 +989,14 @@ export default class PromoEnrollmentAction extends LightningElement {
         console.log('Save button Clicked');
         event.preventDefault();
         const fields = event.detail.fields;
+        // Acct Status Override: save this attempt's checkbox value to the Case before Save
+        if (this.canSubmit) {
+            try {
+                await updateRecord({ fields: { Id: this.recordId, Force_Status_Active__c: this.forceStatusActive === true } });
+            } catch (error) {
+                console.error('Error syncing backgroundoverride', error);
+            }
+        }
         try {
             const result = await basicEARUpdates({
                 enrollmentActionRecordId: this.editingRecordId,
