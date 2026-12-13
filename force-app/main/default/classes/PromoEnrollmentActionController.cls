@@ -82,6 +82,14 @@ system.debug('Params: ' +
             record.Req_Reason_Code__c = 'None Selected'; //screen
         }
         record.Req_Reward_Code__c = selectedRewardCode; // screen
+        // Three-tier (US2331519): the screen sends "rewardCode::tierRank" when the user picks a tier
+        if (selectedRewardCode != null && selectedRewardCode.contains('::')) {
+            record.Req_Reward_Code__c = selectedRewardCode.substringBefore('::');
+            String tierRankText = selectedRewardCode.substringAfter('::');
+            if (tierRankText.isNumeric()) {
+                record.Req_Tier_Rank__c = Decimal.valueOf(tierRankText);
+            }
+        }
         record.Req_Skip_Eligibility_Rules__c = 'TRUE'; //true
         record.Req_Source__c = caseData[0].caseNumber; //human read case number
         record.Req_Value__c = casePromo; // screen req_promo code
@@ -123,6 +131,7 @@ system.debug('Params: ' +
                    Req_Initiator__c,Req_Initiator__r.Name,Req_Initiator__r.truist__Truist_User_ID__c,
                    Req_Offer_Code__c,Req_Reward_Code__c,Req_Account__c,Req_Reason_Code__c,Case_Number_Text__c,
                    Req_Promo_Code__c,Resp_Promo_Code__c,Resp_Error__c,Resp_Message__c,Req_Initiator_2__c
+                   ,Req_Tier_Rank__c
             FROM Enrollment_Activity__c
             WHERE Case_Number__c = :caseId
             ORDER BY CreatedDate DESC
@@ -194,6 +203,7 @@ system.debug('Params: ' +
         for (Promotion_Enrollment__c e : enrollments) enrollmentIds.add(e.Id);
         List<Promotion_Rewards__c> rewardsRaw = new List<Promotion_Rewards__c>();
          rewardsRaw = [SELECT Id, Name, Promotion_Enrollment_Number__c,Reward_Name__c,Reward_Code__c 
+                       ,Tier_Rank__c
          FROM Promotion_Rewards__c WHERE Promotion_Enrollment_Number__c IN :enrollmentIds ORDER BY CreatedDate DESC LIMIT 5000];
         SObjectAccessDecision rDec = Security.stripInaccessible(AccessType.READABLE, rewardsRaw);
         List<Promotion_Rewards__c> rewards =

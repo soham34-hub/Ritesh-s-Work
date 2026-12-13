@@ -126,6 +126,7 @@ export default class PromoEnrollmentAction extends LightningElement {
         { label: 'User', fieldName: 'Req_Initiator_2__c', type: 'text' },
         { label: 'Offer Code', fieldName: 'Req_Offer_Code__c', type: 'text' },
         { label: 'Reward Code', fieldName: 'Req_Reward_Code__c', type: 'text' },
+        { label: 'Tier', fieldName: 'Req_Tier_Rank__c', type: 'number' },
         { label: 'Account #', fieldName: 'ReqAccountDisplay', type: 'text' },
         { label: 'Reason Code', fieldName: 'Req_Reason_Code__c', type: 'text' }
     ];
@@ -236,6 +237,10 @@ export default class PromoEnrollmentAction extends LightningElement {
                             this.selectedActivity = currentActivity;
                             this.selectedOfferCode = currentActivity.Req_Offer_Code__c || null;
                             this.selectedRewardCode = currentActivity.Req_Reward_Code__c || null;
+                            if (currentActivity.Req_Tier_Rank__c !== undefined && currentActivity.Req_Tier_Rank__c !== null
+                                    && currentActivity.Req_Reward_Code__c) {
+                                this.selectedRewardCode = `${currentActivity.Req_Reward_Code__c}::${Number(currentActivity.Req_Tier_Rank__c)}`;
+                            }
                         }
 
 
@@ -684,6 +689,13 @@ export default class PromoEnrollmentAction extends LightningElement {
         this.selectedOfferCode = this.workingRecord.Req_Offer_Code__c;
         this.selectedRewardCode = this.workingRecord.Req_Reward_Code__c;
         this.selectedReasonCode = this.workingRecord.Req_Reason_Code__c;
+        // Three-tier (US2331519): a saved tier pick is "rewardCode::tierRank" in the reward list
+        if (this.workingRecord?.Req_Tier_Rank__c !== undefined && this.workingRecord?.Req_Tier_Rank__c !== null
+                && this.workingRecord?.Req_Reward_Code__c) {
+            const tierValue = `${this.workingRecord.Req_Reward_Code__c}::${Number(this.workingRecord.Req_Tier_Rank__c)}`;
+            this.selectedRewardCode = tierValue;
+            this.pendingRewardCode = tierValue;
+        }
 
         this.zafinMessage = this.workingRecord.Resp_Message__c;
         this.zafinError = this.workingRecord.Resp_Error__c;
@@ -1185,6 +1197,35 @@ export default class PromoEnrollmentAction extends LightningElement {
                 (rw.reward.Reward_Code__c ? ` (${rw.reward.Reward_Code__c})` : ''),
             value: rw.reward.Reward_Code__c
         }));
+        // Three-tier (US2331519): one choice per tier, in tier-rank order (lowest first).
+        // Value = "rewardCode::tierRank"; basicEARUpdates splits it into Req_Reward_Code__c and Req_Tier_Rank__c.
+        const tierRanks = wrapper.rewardList.map(rw => rw?.reward?.Tier_Rank__c);
+        if (tierRanks.some(t => t !== undefined && t !== null)) {
+            this.rewardOptions = this.rewardOptions.map((opt, idx) => {
+                const rank = tierRanks[idx];
+                if (rank === undefined || rank === null || !opt.value) {
+                    return opt;
+                }
+                const rw = wrapper.rewardList[idx].reward;
+                return {
+                    label: `${rw.Reward_Name__c || ''} Tier ${Number(rank)}${rw.Reward_Code__c ? ` (${rw.Reward_Code__c})` : ''}`,
+                    value: `${opt.value}::${Number(rank)}`,
+                    tierRank: Number(rank)
+                };
+            });
+            const tierSlots = [];
+            this.rewardOptions.forEach((o, i) => {
+                if (o.tierRank !== undefined) {
+                    tierSlots.push(i);
+                }
+            });
+            const sortedTierOpts = tierSlots.map(i => this.rewardOptions[i]).sort((a, b) => a.tierRank - b.tierRank);
+            const reordered = [...this.rewardOptions];
+            tierSlots.forEach((slot, k) => {
+                reordered[slot] = sortedTierOpts[k];
+            });
+            this.rewardOptions = reordered;
+        }
         console.log('show rewards options : ', this.rewardOptions);
 
         // apply saved reward ONCE
