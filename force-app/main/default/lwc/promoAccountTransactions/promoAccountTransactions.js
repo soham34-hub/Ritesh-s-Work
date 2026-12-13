@@ -69,6 +69,41 @@ export default class PromoAccountTransactions extends LightningElement {
                     };
                 }));
             });
+            // Three-tier (US2331515): tiers of one offer in tier-rank order (lowest first). Other rewards keep their position.
+            const tierById = new Map();
+            data.forEach(rt => {
+                if (rt.tierRank !== undefined && rt.tierRank !== null) {
+                    tierById.set(rt.rewardId, { rank: Number(rt.tierRank), enrollmentId: rt.enrollmentId });
+                }
+            });
+            if (tierById.size > 0) {
+                const firstIndexByEnrollment = new Map();
+                opts.forEach((o, i) => {
+                    const t = tierById.get(o.value);
+                    if (t && !firstIndexByEnrollment.has(t.enrollmentId)) {
+                        firstIndexByEnrollment.set(t.enrollmentId, i);
+                    }
+                });
+                const tierSlots = [];
+                opts.forEach((o, i) => {
+                    if (tierById.has(o.value)) {
+                        tierSlots.push(i);
+                    }
+                });
+                const sortedTierOpts = tierSlots.map(i => opts[i]).sort((a, b) => {
+                    const ta = tierById.get(a.value);
+                    const tb = tierById.get(b.value);
+                    const ea = firstIndexByEnrollment.get(ta.enrollmentId);
+                    const eb = firstIndexByEnrollment.get(tb.enrollmentId);
+                    if (ea !== eb) {
+                        return ea - eb;
+                    }
+                    return ta.rank - tb.rank;
+                });
+                tierSlots.forEach((slot, k) => {
+                    opts[slot] = sortedTierOpts[k];
+                });
+            }
             this.rewardOptions = opts;
             this._rowsByReward = map;
 

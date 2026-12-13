@@ -107,6 +107,7 @@ public with sharing class PromoXTreeCreator {
 		 permRecords = [SELECT Id,Reward_Code__c,Promotion_Enrollment_Number__c FROM Promotion_Rewards__c where Case_Number__c =: caseNumber];
          apiRecords = [SELECT Id,API_Promotion_Enrollment__c,API_RADS_Transaction_Log__c,Force_Payout_Flag__c,Reverse_Notes__c,Reward_Account__c,
                        Reward_Order__c,Is_Bonus_Reward__c,
+                       Tier_Rank__c,Tier_Header__c,
                        Reward_Code__c,Reward_Description__c,Reward_Mailing_Date__c,Reward_Name__c,Reward_Payment_Amount__c,Reward_Payment_Date__c,
                        Reward_Reversal_Flag__c,Reward_Status__c,Reward_Total_Amount_Paid__c,Reward_Type__c,Reward_Value_Type__c
                        FROM API_Promotion_Rewards__c WHERE API_RADS_Transaction_Log__c =: transactionLogId]; 
@@ -295,6 +296,7 @@ public with sharing class PromoXTreeCreator {
        
 		permRecords = [SELECT Id,Rule_Code__c,Promotion_Rule_Set__c From Promotion_Rule__c where case_Number__c =: caseNumber];
         apiRecords = [SELECT Id,API_Promotion_Rule_Set__c,API_RADS_Transaction_Log__c,Progress_Type__c,Rule_Code__c,
+                      Rule_Order__c,
                       Rule_Description__c,Rule_Name__c,Target_Value__c FROM API_Promotion_Rules__c 
                       WHERE API_RADS_Transaction_Log__c =: transactionLogId]; 
         data.apiRrulesRecords = apiRecords;

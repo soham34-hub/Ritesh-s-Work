@@ -165,6 +165,24 @@
             </div>
           </div>
 
+          <!-- Three-tier (US2331517): Tier Rank and Tier Header (shown only for tier rewards) -->
+          <template if:true={selectedReward.isTier}>
+            <div class="slds-grid slds-wrap slds-gutters">
+              <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                <div class="slds-m-bottom_small">
+                  <div class="slds-text-title_caps">Tier Rank</div>
+                  <div>{selectedReward.tierRank}</div>
+                </div>
+              </div>
+              <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                <div class="slds-m-bottom_small">
+                  <div class="slds-text-title_caps">Tier Header</div>
+                  <div>{selectedReward.tierHeader}</div>
+                </div>
+              </div>
+            </div>
+          </template>
+
           <!-- ========================= Account List Header ========================= -->
           <div class="slds-m-bottom_medium">
             <div class="slds-p-around_small" style="background:#dddbda;">

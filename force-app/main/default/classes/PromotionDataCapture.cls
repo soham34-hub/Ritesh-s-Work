@@ -79,6 +79,9 @@ public class PromotionDataCapture {
             dataSet = PromoXTreeCreator.createDataSet(caseNumber,transactionLogId);
             system.debug('running promo data   case num   : ' + caseNumber + '       tl id' + transactionLogId);
             if (dataSet != null) {
+                // Three-tier (US2331517): saved rewards with their tier rank, for matching by reward code + tier rank
+                dataSet.rewardRecords = [SELECT Id, Reward_Code__c, Promotion_Enrollment_Number__c, Tier_Rank__c
+                                         FROM Promotion_Rewards__c WHERE Case_Number__c = :caseNumber];
                 // Tier / Multi-Product fix: match each API record to the existing record under its own parent
                 dataSet.apiPermRecordsMap = PromoXHierarchyMatcher.match(
                     dataSet.apiEnrollemtRecords,   dataSet.enrollmentRecords,
@@ -444,6 +447,9 @@ public class PromotionDataCapture {
     newRecordpr.Reward_Order__c                 = apiRecordpr.Reward_Order__c;
     // DR-4350-5 (US2245840): Bonus Interest Indicator - isBonusReward true = Y, false or blank = N
     newRecordpr.Bonus_Interest_Indicator__c     = apiRecordpr.Is_Bonus_Reward__c == true ? 'Y' : 'N';
+    // Three-tier (US2331517): tier rank and tier header as sent by RADS
+    newRecordpr.Tier_Rank__c                    = apiRecordpr.Tier_Rank__c;
+    newRecordpr.Tier_Header__c                  = apiRecordpr.Tier_Header__c;
     //set the parent record 
      newRecordpr.Promotion_Enrollment_Number__c = enrollmentCrossRecords.get(apiRecordpr.API_Promotion_Enrollment__c).id;
     return newRecordpr;
@@ -515,6 +521,7 @@ public class PromotionDataCapture {
         newRecord.Rule_Description__c = apiRecord.Rule_Description__c;
         newRecord.Rule_Name__c = apiRecord.Rule_Name__c;
         newRecord.Target_Value__c = apiRecord.Target_Value__c;
+        newRecord.Rule_Order__c = apiRecord.Rule_Order__c; // Three-tier (US2331518): RADS ruleOrder
         //set parent ids!
         newRecord.Promotion_Rule_Set__c = promotionRuleSetCrossRecords.get(apiRecord.API_Promotion_Rule_Set__c).Id;
         return newRecord;

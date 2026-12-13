@@ -26,6 +26,7 @@ public with sharing class PromoXRewardsController {
                    Promotion_Enrollment_Number__r.Net_New_Money__c, Promotion_Enrollment_Number__r.Offer_Prefix__c,
                    API_RADS_Transaction_Log__c, Promotion_Enrollment_Number__r.Offer_Code__c,
                    Reward_Order__c, Bonus_Interest_Indicator__c, Account_Product_Name__c,
+                   Tier_Rank__c, Tier_Header__c,
                    Reward_Value_Type__c, Reward_Reversal_Flag__c, Reward_Payment_Amount__c
             FROM Promotion_Rewards__c
             WHERE Case_Number__c = :caseId
@@ -53,6 +54,7 @@ public with sharing class PromoXRewardsController {
 
         rewardTree.ruleList = [
             SELECT Id, Name, Case_Number__c, Promotion_Rule_Set__c, Progress_Type__c, Rule_Code__c,
+                   Rule_Order__c,
                    Rule_Description__c, Rule_Name__c, Target_Value__c
             FROM Promotion_Rule__c
             WHERE Case_Number__c = :caseId

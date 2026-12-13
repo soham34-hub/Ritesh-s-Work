@@ -102,6 +102,49 @@ wiredRewardData(result) {
             const normalized = this._normalizeReward(rawRag);
             map.set(r.Id, normalized);
         });
+        // Three-tier (US2331517): label = Reward Name + Tier; tiers of one offer in tier-rank order (lowest first).
+        // Rewards without a tier rank keep their label and position.
+        const tierInfoById = new Map();
+        ragList.forEach(rawRag => {
+            const r = rawRag?.reward;
+            if (r && r.Id && r.Tier_Rank__c !== undefined && r.Tier_Rank__c !== null) {
+                tierInfoById.set(r.Id, { rank: Number(r.Tier_Rank__c), enrollmentId: r.Promotion_Enrollment_Number__c });
+            }
+        });
+        if (tierInfoById.size > 0) {
+            opts.forEach(o => {
+                const t = tierInfoById.get(o.value);
+                if (t) {
+                    o.label = `${o.label} Tier ${t.rank}`;
+                }
+            });
+            const firstIndexByEnrollment = new Map();
+            opts.forEach((o, i) => {
+                const t = tierInfoById.get(o.value);
+                if (t && !firstIndexByEnrollment.has(t.enrollmentId)) {
+                    firstIndexByEnrollment.set(t.enrollmentId, i);
+                }
+            });
+            const tierSlots = [];
+            opts.forEach((o, i) => {
+                if (tierInfoById.has(o.value)) {
+                    tierSlots.push(i);
+                }
+            });
+            const sortedTierOpts = tierSlots.map(i => opts[i]).sort((a, b) => {
+                const ta = tierInfoById.get(a.value);
+                const tb = tierInfoById.get(b.value);
+                const ea = firstIndexByEnrollment.get(ta.enrollmentId);
+                const eb = firstIndexByEnrollment.get(tb.enrollmentId);
+                if (ea !== eb) {
+                    return ea - eb;
+                }
+                return ta.rank - tb.rank;
+            });
+            tierSlots.forEach((slot, k) => {
+                opts[slot] = sortedTierOpts[k];
+            });
+        }
 
         this.rewardOptions = opts;
         this._rewardById = map;
@@ -180,12 +223,25 @@ wiredRewardData(result) {
                             type: rl.Progress_Type__c,
                             name: rl.Rule_Name__c,
                             description: rl.Rule_Description__c,
+                            ruleOrder: rl.Rule_Order__c, // Three-tier (US2331518)
 
                             progressList,
                             firstProgressId: progressList.length ? progressList[0].progressId : null,
                             firstProgressRecordName: progressList.length ? progressList[0].progressRecordName : null
                         };
                     });
+                    // Three-tier (US2331518): rules in RADS order (Rule Order, then record number) when Rule Order is sent.
+                    // Rules without Rule Order (normal offers) keep today's order.
+                    if (rules.some(x => x.ruleOrder !== undefined && x.ruleOrder !== null)) {
+                        rules.sort((a, b) => {
+                            const ao = (a.ruleOrder === undefined || a.ruleOrder === null) ? Number.MAX_SAFE_INTEGER : Number(a.ruleOrder);
+                            const bo = (b.ruleOrder === undefined || b.ruleOrder === null) ? Number.MAX_SAFE_INTEGER : Number(b.ruleOrder);
+                            if (ao !== bo) {
+                                return ao - bo;
+                            }
+                            return String(a.recordName || '').localeCompare(String(b.recordName || ''));
+                        });
+                    }
 
                     return {
                         _key: `${id}-rs-${ri}`,
@@ -252,6 +308,10 @@ wiredRewardData(result) {
             bonusInterestIndicator: r.Bonus_Interest_Indicator__c || 'N',
             isMultiP: String(enr.Offer_Prefix__c || '').trim().toUpperCase() === 'MULTIP',
             accountProductName: r.Account_Product_Name__c,
+            // Three-tier (US2331517): read-only tier values
+            isTier: r.Tier_Rank__c !== undefined && r.Tier_Rank__c !== null,
+            tierRank: r.Tier_Rank__c,
+            tierHeader: r.Tier_Header__c,
             groupings
         };
     }

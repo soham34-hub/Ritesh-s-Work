@@ -267,6 +267,7 @@ public class PromotionDataSyncService {
                    Reward_Mailing_Date__c, Reward_Name__c, Reward_Payment_Amount__c, Reward_Payment_Date__c,
                    Reward_Reversal_Flag__c, Reward_Status__c, Reward_Total_Amount_Paid__c,
                    Reward_Order__c, Is_Bonus_Reward__c,
+                   Tier_Rank__c, Tier_Header__c,
                    Reward_Type__c, Reward_Value_Type__c
             FROM API_Promotion_Rewards__c WHERE API_RADS_Transaction_Log__c IN :logIds
 
@@ -298,6 +299,7 @@ public class PromotionDataSyncService {
         for (API_Promotion_Rules__c rec : [
 
             SELECT Id, API_Promotion_Rule_Set__c, API_RADS_Transaction_Log__c, Progress_Type__c,
+                   Rule_Order__c,
                    Rule_Code__c, Rule_Description__c, Rule_Name__c, Target_Value__c
             FROM API_Promotion_Rules__c WHERE API_RADS_Transaction_Log__c IN :logIds
 
@@ -336,6 +338,7 @@ public class PromotionDataSyncService {
         for (Promotion_Rewards__c rec : [
 
             SELECT Id, Reward_Code__c, Promotion_Enrollment_Number__c, Case_Number__c
+                   , Tier_Rank__c
             FROM Promotion_Rewards__c WHERE Case_Number__c IN :caseIds
 
         ]) { addToMap(bd.permRewardByCaseId, rec.Case_Number__c, rec); }
@@ -727,6 +730,9 @@ public class PromotionDataSyncService {
         newRecordpr.Reward_Order__c             = apiRecordpr.Reward_Order__c;
         // DR-4350-5 (US2245840): Bonus Interest Indicator - isBonusReward true = Y, false or blank = N
         newRecordpr.Bonus_Interest_Indicator__c = apiRecordpr.Is_Bonus_Reward__c == true ? 'Y' : 'N';
+        // Three-tier (US2331517): tier rank and tier header as sent by RADS
+        newRecordpr.Tier_Rank__c                = apiRecordpr.Tier_Rank__c;
+        newRecordpr.Tier_Header__c              = apiRecordpr.Tier_Header__c;
 
         
 
@@ -853,6 +859,7 @@ public class PromotionDataSyncService {
         newRecord.Rule_Description__c         = apiRecord.Rule_Description__c;
         newRecord.Rule_Name__c                = apiRecord.Rule_Name__c;
         newRecord.Target_Value__c             = apiRecord.Target_Value__c;
+        newRecord.Rule_Order__c               = apiRecord.Rule_Order__c; // Three-tier (US2331518): RADS ruleOrder
 
         // Parent rule set ID — available because Phase 5 upsert has already fired
 

@@ -30,6 +30,12 @@ public with sharing class PromoXAccountTransactionsController {
             RewardTransactions rt = new RewardTransactions();
             rt.rewardId = rag.reward.Id;
             rt.label = String.isNotBlank(rag.reward.Reward_Name__c) ? rag.reward.Reward_Name__c : rag.reward.Name;
+            // Three-tier (US2331515): label = Reward Name + Tier; tier rank kept for sorting on the screen
+            rt.tierRank = rag.reward.Tier_Rank__c;
+            rt.enrollmentId = rag.reward.Promotion_Enrollment_Number__c;
+            if (rt.tierRank != null) {
+                rt.label = rt.label + ' Tier ' + String.valueOf(rt.tierRank.intValue());
+            }
             result.add(rt);
 
             Map<Id, String> last4ByProgress = new Map<Id, String>();
@@ -99,6 +105,8 @@ public with sharing class PromoXAccountTransactionsController {
         @AuraEnabled public String rewardId;
         @AuraEnabled public String label;
         @AuraEnabled public List<TransactionRow> rows = new List<TransactionRow>();
+        @AuraEnabled public Decimal tierRank;
+        @AuraEnabled public String enrollmentId;
     }
 
     public class TransactionRow {

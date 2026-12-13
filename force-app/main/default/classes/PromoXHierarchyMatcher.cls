@@ -84,6 +84,29 @@ public class PromoXHierarchyMatcher {
                 permRoot.put(r.Id, root);
             }
         }
+        // Three-tier (US2331517): all tiers share one reward code, so the tier rank is part of the reward identity.
+        // Rewards without a tier rank keep the old identity (reward code only).
+        Map<String, Decimal> tierRankById = new Map<String, Decimal>();
+        if (apiRewards != null) {
+            for (API_Promotion_Rewards__c r : apiRewards) {
+                if (r.Tier_Rank__c != null) tierRankById.put(r.Id, r.Tier_Rank__c);
+            }
+        }
+        if (permRewards != null) {
+            for (Promotion_Rewards__c r : permRewards) {
+                if (r.Tier_Rank__c != null) tierRankById.put(r.Id, r.Tier_Rank__c);
+            }
+        }
+        for (Node n : apiNodes) {
+            if (tierRankById.containsKey(n.id)) {
+                n.code = n.code + '|TIER' + String.valueOf(tierRankById.get(n.id).intValue());
+            }
+        }
+        for (Node n : permNodes) {
+            if (tierRankById.containsKey(n.id)) {
+                n.code = n.code + '|TIER' + String.valueOf(tierRankById.get(n.id).intValue());
+            }
+        }
         matchLevel(apiNodes, permNodes, result);
 
         // ---------------- Accounts: parent reward + last 4 ----------------

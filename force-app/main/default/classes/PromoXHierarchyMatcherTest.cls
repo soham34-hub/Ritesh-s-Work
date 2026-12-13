@@ -113,4 +113,71 @@ private class PromoXHierarchyMatcherTest {
         );
         System.assert(result.isEmpty(), 'No records should give an empty map');
     }
+
+    // ---------------- Three-tier (US2331517) ----------------
+
+    @IsTest
+    static void tierRewardsWithSameRewardCodeMatchByTierRank() {
+        Id apiE  = fakeId(API_Promotion_Enrollment__c.SObjectType);
+        Id permE = fakeId(Promotion_Enrollment__c.SObjectType);
+
+        // All tiers share one reward code. The API list is in a different order than the saved list.
+        API_Promotion_Rewards__c apiT2 = new API_Promotion_Rewards__c(Id = fakeId(API_Promotion_Rewards__c.SObjectType), API_Promotion_Enrollment__c = apiE, Reward_Code__c = '1-CashBonus', Tier_Rank__c = 2);
+        API_Promotion_Rewards__c apiT3 = new API_Promotion_Rewards__c(Id = fakeId(API_Promotion_Rewards__c.SObjectType), API_Promotion_Enrollment__c = apiE, Reward_Code__c = '1-CashBonus', Tier_Rank__c = 3);
+        API_Promotion_Rewards__c apiT1 = new API_Promotion_Rewards__c(Id = fakeId(API_Promotion_Rewards__c.SObjectType), API_Promotion_Enrollment__c = apiE, Reward_Code__c = '1-CashBonus', Tier_Rank__c = 1);
+        Promotion_Rewards__c permT1 = new Promotion_Rewards__c(Id = fakeId(Promotion_Rewards__c.SObjectType), Promotion_Enrollment_Number__c = permE, Reward_Code__c = '1-CashBonus', Tier_Rank__c = 1);
+        Promotion_Rewards__c permT2 = new Promotion_Rewards__c(Id = fakeId(Promotion_Rewards__c.SObjectType), Promotion_Enrollment_Number__c = permE, Reward_Code__c = '1-CashBonus', Tier_Rank__c = 2);
+        Promotion_Rewards__c permT3 = new Promotion_Rewards__c(Id = fakeId(Promotion_Rewards__c.SObjectType), Promotion_Enrollment_Number__c = permE, Reward_Code__c = '1-CashBonus', Tier_Rank__c = 3);
+
+        Map<String,String> result = PromoXHierarchyMatcher.match(
+            new List<API_Promotion_Enrollment__c>{ apiEnrollment(apiE, '8893466', 'KEY1') },
+            new List<Promotion_Enrollment__c>{ permEnrollment(permE, '8893466', 'KEY1') },
+            new List<API_Promotion_Rewards__c>{ apiT2, apiT3, apiT1 },
+            new List<Promotion_Rewards__c>{ permT1, permT2, permT3 },
+            null, null, null, null, null, null, null, null, null, null
+        );
+
+        System.assertEquals(String.valueOf(permT1.Id), result.get(apiT1.Id), 'Tier 1 must match the saved Tier 1 reward');
+        System.assertEquals(String.valueOf(permT2.Id), result.get(apiT2.Id), 'Tier 2 must match the saved Tier 2 reward');
+        System.assertEquals(String.valueOf(permT3.Id), result.get(apiT3.Id), 'Tier 3 must match the saved Tier 3 reward');
+    }
+
+    @IsTest
+    static void rewardWithoutTierRankStillMatchesByRewardCode() {
+        Id apiE  = fakeId(API_Promotion_Enrollment__c.SObjectType);
+        Id permE = fakeId(Promotion_Enrollment__c.SObjectType);
+
+        API_Promotion_Rewards__c apiR = new API_Promotion_Rewards__c(Id = fakeId(API_Promotion_Rewards__c.SObjectType), API_Promotion_Enrollment__c = apiE, Reward_Code__c = 'NORMAL1');
+        Promotion_Rewards__c permR = new Promotion_Rewards__c(Id = fakeId(Promotion_Rewards__c.SObjectType), Promotion_Enrollment_Number__c = permE, Reward_Code__c = 'NORMAL1');
+
+        Map<String,String> result = PromoXHierarchyMatcher.match(
+            new List<API_Promotion_Enrollment__c>{ apiEnrollment(apiE, 'OFFER1', 'KEY1') },
+            new List<Promotion_Enrollment__c>{ permEnrollment(permE, 'OFFER1', 'KEY1') },
+            new List<API_Promotion_Rewards__c>{ apiR },
+            new List<Promotion_Rewards__c>{ permR },
+            null, null, null, null, null, null, null, null, null, null
+        );
+
+        System.assertEquals(String.valueOf(permR.Id), result.get(apiR.Id), 'A normal reward must still match by reward code');
+    }
+
+    @IsTest
+    static void tierRewardDoesNotReuseOldRewardWithoutTierRank() {
+        Id apiE  = fakeId(API_Promotion_Enrollment__c.SObjectType);
+        Id permE = fakeId(Promotion_Enrollment__c.SObjectType);
+
+        // Saved before the tier fields existed: same code, no tier rank
+        API_Promotion_Rewards__c apiT1 = new API_Promotion_Rewards__c(Id = fakeId(API_Promotion_Rewards__c.SObjectType), API_Promotion_Enrollment__c = apiE, Reward_Code__c = '1-CashBonus', Tier_Rank__c = 1);
+        Promotion_Rewards__c permOld = new Promotion_Rewards__c(Id = fakeId(Promotion_Rewards__c.SObjectType), Promotion_Enrollment_Number__c = permE, Reward_Code__c = '1-CashBonus');
+
+        Map<String,String> result = PromoXHierarchyMatcher.match(
+            new List<API_Promotion_Enrollment__c>{ apiEnrollment(apiE, '8893466', 'KEY1') },
+            new List<Promotion_Enrollment__c>{ permEnrollment(permE, '8893466', 'KEY1') },
+            new List<API_Promotion_Rewards__c>{ apiT1 },
+            new List<Promotion_Rewards__c>{ permOld },
+            null, null, null, null, null, null, null, null, null, null
+        );
+
+        System.assert(!result.containsKey(apiT1.Id), 'A tier reward must get a new record, not the old one without a tier rank');
+    }
 }
