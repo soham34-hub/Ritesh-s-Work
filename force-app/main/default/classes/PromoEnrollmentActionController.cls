@@ -82,6 +82,8 @@ system.debug('Params: ' +
             record.Req_Reason_Code__c = 'None Selected'; //screen
         }
         record.Req_Reward_Code__c = selectedRewardCode; // screen
+        // Three-tier (US2331519): clear an old tier pick, so a normal reward does not keep it
+        record.Req_Tier_Rank__c = null;
         // Three-tier (US2331519): the screen sends "rewardCode::tierRank" when the user picks a tier
         if (selectedRewardCode != null && selectedRewardCode.contains('::')) {
             record.Req_Reward_Code__c = selectedRewardCode.substringBefore('::');

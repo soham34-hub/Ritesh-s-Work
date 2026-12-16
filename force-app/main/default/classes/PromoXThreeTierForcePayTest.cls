@@ -35,4 +35,20 @@ private class PromoXThreeTierForcePayTest {
         System.assertEquals('NORMAL1', ea.Req_Reward_Code__c);
         System.assertEquals(null, ea.Req_Tier_Rank__c, 'No tier rank for a normal reward');
     }
+
+    @IsTest
+    static void changingToNormalRewardClearsTierRank() {
+        Id caseId = createCase();
+        String eaId = PromoEnrollmentActionController.basicEARUpdates(
+            null, caseId, '8893466', 'PROMO1', null, '1-CashBonus::2', 'Force Pay', 'Three-tier test', 'E0001');
+
+        Test.startTest();
+        PromoEnrollmentActionController.basicEARUpdates(
+            Id.valueOf(eaId), caseId, 'OFFER1', 'PROMO1', null, 'NORMAL1', 'Force Pay', 'Changed to normal', 'E0001');
+        Test.stopTest();
+
+        Enrollment_Activity__c ea = [SELECT Req_Reward_Code__c, Req_Tier_Rank__c FROM Enrollment_Activity__c WHERE Id = :eaId];
+        System.assertEquals('NORMAL1', ea.Req_Reward_Code__c);
+        System.assertEquals(null, ea.Req_Tier_Rank__c, 'The old tier pick must be cleared');
+    }
 }
