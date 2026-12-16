@@ -17,6 +17,13 @@ global class ZafinBatchJobService implements Database.Batchable<Enrollment_Activ
             LIMIT 1
         ];
         orgWideEmailId = orgEmails.isEmpty() ? null : orgEmails[0].Id;
+        // US2146660: send from the Truist address. The SunTrust address above is no longer used.
+        List<OrgWideEmailAddress> truistEmails = [
+            SELECT Id FROM OrgWideEmailAddress
+            WHERE Address = 'force.delivery.coe@email.truist.com'
+            LIMIT 1
+        ];
+        orgWideEmailId = truistEmails.isEmpty() ? null : truistEmails[0].Id;
     }
  
     // START
