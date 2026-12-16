@@ -3,12 +3,6 @@ global class ZafinBatchJobService implements Database.Batchable<Enrollment_Activ
     // Queried once in constructor-shared across all execute() chunks
     private String emailTemplateId;
     private String orgWideEmailId;
-    // US2146699: Default Business Hours and its time zone, used for the next-business-day rule
-    private Id businessHoursId;
-    private String businessTimeZone = 'America/New_York';
-    // Test hooks only (null in normal runs)
-    @TestVisible private Date testToday;
-    @TestVisible private Boolean testBusinessDay;
  
     global ZafinBatchJobService() {
         List<EmailTemplate> templates = [
@@ -23,23 +17,6 @@ global class ZafinBatchJobService implements Database.Batchable<Enrollment_Activ
             LIMIT 1
         ];
         orgWideEmailId = orgEmails.isEmpty() ? null : orgEmails[0].Id;
-        // US2146660: send from the Truist address. The SunTrust address above is no longer used.
-        List<OrgWideEmailAddress> truistEmails = [
-            SELECT Id FROM OrgWideEmailAddress
-            WHERE Address = 'force.delivery.coe@email.truist.com'
-            LIMIT 1
-        ];
-        orgWideEmailId = truistEmails.isEmpty() ? null : truistEmails[0].Id;
-        // US2146699: business days come from the Default Business Hours and its Holidays
-        List<BusinessHours> defaultHours = [
-            SELECT Id, TimeZoneSidKey FROM BusinessHours
-            WHERE IsDefault = true AND IsActive = true
-            LIMIT 1
-        ];
-        if (!defaultHours.isEmpty()) {
-            businessHoursId = defaultHours[0].Id;
-            businessTimeZone = defaultHours[0].TimeZoneSidKey;
-        }
     }
  
     // START
@@ -77,35 +54,6 @@ global class ZafinBatchJobService implements Database.Batchable<Enrollment_Activ
             userByEmpId.put(u.truist__Truist_User_ID__c, u);
         }
  
-
-        // US2146699 / US2146708 / US2146711: a Force Enroll, Force Pay or Reward Reversal is checked
-        // only from the next business day after it was sent to Zafin. Other types keep today's behavior.
-        Map<Id, Enrollment_Activity__c> activityDetails = new Map<Id, Enrollment_Activity__c>([
-            SELECT Id, CreatedDate, Transaction_Type__c, Zafin_Request_DateTime__c,
-                   Req_Offer_Code__c, Req_Promo_Code__c, Req_Reward_Code__c, Req_Tier_Rank__c
-            FROM Enrollment_Activity__c
-            WHERE Id IN :scope
-        ]);
-        Date todayEastern = testToday != null ? testToday : eastDate(System.now());
-        Boolean businessDayToday = testBusinessDay != null ? testBusinessDay : isBusinessDay(todayEastern);
-        List<Enrollment_Activity__c> readyToCheck = new List<Enrollment_Activity__c>();
-        for (Enrollment_Activity__c ea : scope) {
-            Enrollment_Activity__c details = activityDetails.get(ea.Id);
-            if (!hasCompletionRule(activityKind(details))) {
-                readyToCheck.add(ea);
-                continue;
-            }
-            Datetime sentAt = details.Zafin_Request_DateTime__c;
-            if (sentAt == null || sentAt > System.now()) {
-                sentAt = details.CreatedDate;
-            }
-            if (businessDayToday && eastDate(sentAt) < todayEastern) {
-                readyToCheck.add(ea);
-            } else {
-                System.debug('EA ' + ea.Id + ' waits for the next business day.');
-            }
-        }
-        scope = readyToCheck;
 
         Map<Id, DataTracker> dataCaptureMap = new Map<Id, DataTracker>();
  
@@ -158,57 +106,6 @@ global class ZafinBatchJobService implements Database.Batchable<Enrollment_Activ
         if (!casesForSync.isEmpty()) {
             PromotionDataSyncService.bulkProcess(casesForSync, caseToLogIdMap);
         }
-
-        // US2146699 / US2146708 / US2146711: send the email only when RADS shows the activity is complete.
-        // Records that are not complete keep Zafin Post Processing = true and are checked again on the next run.
-        Set<Id> checkCaseIds = new Set<Id>();
-        for (Enrollment_Activity__c ea : scope) {
-            checkCaseIds.add(ea.Case_Number__c);
-        }
-        Map<Id, List<Promotion_Enrollment__c>> enrollmentsByCase = new Map<Id, List<Promotion_Enrollment__c>>();
-        for (Promotion_Enrollment__c pe : [
-            SELECT Id, Case_Number__c, Offer_Code__c, Promo_Code__c, Enrollment_Flag__c
-            FROM Promotion_Enrollment__c
-            WHERE Case_Number__c IN :checkCaseIds
-        ]) {
-            if (!enrollmentsByCase.containsKey(pe.Case_Number__c)) {
-                enrollmentsByCase.put(pe.Case_Number__c, new List<Promotion_Enrollment__c>());
-            }
-            enrollmentsByCase.get(pe.Case_Number__c).add(pe);
-        }
-        Map<Id, List<Promotion_Rewards__c>> rewardsByCase = new Map<Id, List<Promotion_Rewards__c>>();
-        for (Promotion_Rewards__c pr : [
-            SELECT Id, Case_Number__c, Reward_Code__c, Force_Payout_Flag__c, Reward_Reversal_Flag__c,
-                   Promotion_Enrollment_Number__r.Offer_Code__c, Tier_Rank__c
-            FROM Promotion_Rewards__c
-            WHERE Case_Number__c IN :checkCaseIds
-        ]) {
-            if (!rewardsByCase.containsKey(pr.Case_Number__c)) {
-                rewardsByCase.put(pr.Case_Number__c, new List<Promotion_Rewards__c>());
-            }
-            rewardsByCase.get(pr.Case_Number__c).add(pr);
-        }
-        List<Enrollment_Activity__c> completedActivities = new List<Enrollment_Activity__c>();
-        for (Enrollment_Activity__c ea : scope) {
-            Enrollment_Activity__c details = activityDetails.get(ea.Id);
-            String kind = activityKind(details);
-            Boolean complete = false;
-            if (!hasCompletionRule(kind)) {
-                complete = true;
-            } else if (dataCaptureMap.containsKey(ea.Id)) {
-                if (kind == 'force enroll') {
-                    complete = isEnrollComplete(details, enrollmentsByCase.get(ea.Case_Number__c));
-                } else {
-                    complete = isRewardComplete(details, rewardsByCase.get(ea.Case_Number__c), kind == 'force pay');
-                }
-            }
-            if (complete) {
-                completedActivities.add(ea);
-            } else {
-                System.debug('EA ' + ea.Id + ' is not complete in RADS yet. It will be checked again.');
-            }
-        }
-        scope = completedActivities;
 
         List<Messaging.SingleEmailMessage> emailList = new List<Messaging.SingleEmailMessage>();
  
@@ -269,86 +166,5 @@ global class ZafinBatchJobService implements Database.Batchable<Enrollment_Activ
     public class DataTracker {
         public String caseId;
         public String logId;
-    }
-
-    // US2146699 / US2146708 / US2146711: helper methods
-
-    @TestVisible
-    private Date eastDate(Datetime value) {
-        return Date.valueOf(value.format('yyyy-MM-dd', businessTimeZone));
-    }
-
-    @TestVisible
-    private Boolean isBusinessDay(Date checkDate) {
-        if (businessHoursId == null) {
-            return true;
-        }
-        // 05:00 GMT is the start of the day in Eastern time (00:00 or 01:00)
-        Datetime dayStart = Datetime.newInstanceGmt(checkDate, Time.newInstance(5, 0, 0, 0));
-        Datetime nextOpen = BusinessHours.nextStartDate(businessHoursId, dayStart);
-        return nextOpen != null && eastDate(nextOpen) == checkDate;
-    }
-
-    @TestVisible
-    private static String activityKind(Enrollment_Activity__c details) {
-        if (details == null || details.Transaction_Type__c == null) {
-            return '';
-        }
-        return details.Transaction_Type__c.trim().toLowerCase();
-    }
-
-    @TestVisible
-    private static Boolean hasCompletionRule(String kind) {
-        return kind == 'force enroll' || kind == 'force pay' || kind == 'reward reversal';
-    }
-
-    @TestVisible
-    private static Boolean isYes(String value) {
-        return value != null && value.trim().equalsIgnoreCase('Y');
-    }
-
-    @TestVisible
-    private static Boolean sameText(String textA, String textB) {
-        return String.isNotBlank(textA) && String.isNotBlank(textB)
-            && textA.trim().equalsIgnoreCase(textB.trim());
-    }
-
-    @TestVisible
-    private static Boolean isEnrollComplete(Enrollment_Activity__c details, List<Promotion_Enrollment__c> enrollments) {
-        if (details == null || enrollments == null) {
-            return false;
-        }
-        Boolean useOfferCode = String.isNotBlank(details.Req_Offer_Code__c);
-        for (Promotion_Enrollment__c pe : enrollments) {
-            Boolean isMatch = useOfferCode
-                ? sameText(pe.Offer_Code__c, details.Req_Offer_Code__c)
-                : sameText(pe.Promo_Code__c, details.Req_Promo_Code__c);
-            if (isMatch && isYes(pe.Enrollment_Flag__c)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    @TestVisible
-    private static Boolean isRewardComplete(Enrollment_Activity__c details, List<Promotion_Rewards__c> rewards, Boolean forcePay) {
-        if (details == null || rewards == null) {
-            return false;
-        }
-        for (Promotion_Rewards__c pr : rewards) {
-            String rewardOfferCode = pr.Promotion_Enrollment_Number__r == null
-                ? null : pr.Promotion_Enrollment_Number__r.Offer_Code__c;
-            Boolean offerMatch = String.isBlank(details.Req_Offer_Code__c)
-                || String.isBlank(rewardOfferCode)
-                || sameText(rewardOfferCode, details.Req_Offer_Code__c);
-            // Three-tier: all tiers share one reward code, so the tier rank must match too
-            Boolean tierMatch = details.Req_Tier_Rank__c == null
-                || (pr.Tier_Rank__c != null && pr.Tier_Rank__c.intValue() == details.Req_Tier_Rank__c.intValue());
-            String flag = forcePay ? pr.Force_Payout_Flag__c : pr.Reward_Reversal_Flag__c;
-            if (offerMatch && tierMatch && sameText(pr.Reward_Code__c, details.Req_Reward_Code__c) && isYes(flag)) {
-                return true;
-            }
-        }
-        return false;
     }
 }
