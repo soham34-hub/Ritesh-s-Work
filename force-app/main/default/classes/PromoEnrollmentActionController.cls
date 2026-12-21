@@ -423,6 +423,7 @@ system.debug('Params: ' +
         perms.forcePayButton       = true;
         perms.rewardReversalButton = true;
         perms.fieldAccess          = true;
+        perms.forceUnenrollButton  = true; //MCPH2
 
         System.debug('System Administrator detected — full access granted');
         return perms;
@@ -452,6 +453,7 @@ system.debug('Params: ' +
     perms.forcePayButton       = false;
     perms.rewardReversalButton = false;
     perms.fieldAccess          = false;
+    perms.forceUnenrollButton  = false; //MCPH2
 
     // ---- Apply Chart Logic ----
     if (permissionSetNames.contains(APPROVER)) {
@@ -463,6 +465,7 @@ system.debug('Params: ' +
         perms.forcePayButton       = true;
         perms.rewardReversalButton = true;
         perms.fieldAccess          = true;
+        perms.forceUnenrollButton  = true; //MCPH2
 
     } else if (permissionSetNames.contains(REVIEWER)) {
 
@@ -473,6 +476,7 @@ system.debug('Params: ' +
         perms.forcePayButton       = true;
         perms.rewardReversalButton = true;
         perms.fieldAccess          = true;
+        perms.forceUnenrollButton  = true; //MCPH2
 
     }
 
@@ -545,6 +549,7 @@ public static  zafinReturn sendPromoActionFromLwc(Id enrollmentActivityId) {
         @AuraEnabled    public boolean  submitButton;
         @AuraEnabled    public boolean  forcePayButton;  
         @AuraEnabled    public boolean  forceEnrollButton;
+        @AuraEnabled public boolean forceUnenrollButton;//MCPH2
         @AuraEnabled    public boolean  rewardReversalButton; 
         @AuraEnabled    public boolean fieldAccess; 
     }

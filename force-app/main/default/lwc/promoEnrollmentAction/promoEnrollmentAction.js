@@ -95,6 +95,7 @@ export default class PromoEnrollmentAction extends LightningElement {
     canSave = false;
     canSubmit = false;
     canForceEnroll = false;
+    canForceUnenroll = false; //MCPH2
     canForcePay = false;
     canRewardReversal = false;
     @track promoCodeValue = '';
@@ -166,6 +167,7 @@ export default class PromoEnrollmentAction extends LightningElement {
             this.canSave = data.saveButton;
             this.canSubmit = data.submitButton;
             this.canForceEnroll = data.forceEnrollButton;
+            this.canForceUnenroll = data.forceUnenrollButton;//MCPH2
             this.canForcePay = data.forcePayButton;
             this.canRewardReversal = data.rewardReversalButton;
             this.fieldAccess = data.fieldAccess;
@@ -175,6 +177,7 @@ export default class PromoEnrollmentAction extends LightningElement {
             this.canSave = false;
             this.canSubmit = false;
             this.canForceEnroll = false;
+            this.canForceUnenroll = false; //MCPH2
             this.canForcePay = false;
             this.canRewardReversal = false;
             this.fieldAccess = false;
@@ -324,6 +327,10 @@ export default class PromoEnrollmentAction extends LightningElement {
         return this.activeAction === 'ENROLL' ? 'brand' : 'neutral';
     }
 
+    get unenrollVariant() {
+    return this.activeAction === 'UNENROLL' ? 'destructive' : 'neutral';
+    }
+
     get payVariant() {
         return this.activeAction === 'PAY' ? 'brand' : 'neutral';
     }
@@ -339,6 +346,11 @@ export default class PromoEnrollmentAction extends LightningElement {
             !this.canForceEnroll
         );
     }
+    // MCPH2
+    get disableUnenrollButton() {
+    return (this.isBusy || this.editingRecordId || !this.canForceUnenroll);
+}
+
 
     get disablePayButton() {
 
@@ -447,6 +459,11 @@ export default class PromoEnrollmentAction extends LightningElement {
                 'Req_Promo_Code__c',
                 'Req_Reason_Code__c'
             ],
+            // MCPH2
+            UNENROLL: [
+                'Req_Promo_Code__c', 
+                'Req_Reason_Code__c', 
+                'Req_Account__c'],
             PAY: [
                 'Req_Reason_Code__c',
                 'Req_Offer_Code__c',
@@ -476,7 +493,7 @@ export default class PromoEnrollmentAction extends LightningElement {
     }
 
     get showPromoCode() {
-        return this.activeAction === 'ENROLL';
+        return this.activeAction === 'ENROLL' || this.activeAction === 'UNENROLL'; //MCPH2;
     }
 
     // US2245824 - Promo Code is optional for Force Enroll
@@ -500,15 +517,31 @@ export default class PromoEnrollmentAction extends LightningElement {
     get highlightReverse() {
         return this.editingRecordId && this.activeAction === 'REVERSE' ? 'highlighted' : '';
     }
+    // MCPH2 commented as part of MCPH2
+    // get leftDynamicFields() {
+    //     switch (this.activeAction) {
+    //         case 'ENROLL': return ENROLL_LEFT;
+    //         case 'PAY': return PAY_LEFT;
+    //         case 'REVERSE': return REVERSE_LEFT;
+    //         default: return [];
+    //     }
+    // }
 
-    get leftDynamicFields() {
-        switch (this.activeAction) {
-            case 'ENROLL': return ENROLL_LEFT;
-            case 'PAY': return PAY_LEFT;
-            case 'REVERSE': return REVERSE_LEFT;
-            default: return [];
-        }
+     get leftDynamicFields() { //MCPH2
+    let fields;
+    switch (this.activeAction) {
+        case 'ENROLL': fields = ENROLL_LEFT; break;
+        case 'UNENROLL': fields = ENROLL_LEFT; break;
+        case 'PAY': fields = PAY_LEFT; break;
+        case 'REVERSE': fields = REVERSE_LEFT; break;
+        default: return [];
     }
+    
+    return fields.map(f => ({
+        ...f,
+        value: f.api === 'Transaction_Type__c' ? this.transactionTypeValue : undefined
+    }));
+}
 
 
     get rightDynamicFieldsForRender() {
@@ -518,6 +551,9 @@ export default class PromoEnrollmentAction extends LightningElement {
 
         switch (this.activeAction) {
             case 'ENROLL':
+                base = ENROLL_RIGHT;
+                break;
+            case 'UNENROLL':                        // MCPH2
                 base = ENROLL_RIGHT;
                 break;
             case 'PAY':
@@ -657,6 +693,10 @@ export default class PromoEnrollmentAction extends LightningElement {
             case 'Force Enroll':
                 this.activeAction = 'ENROLL';
                 break;
+             //MCPH2
+            case 'Force Unenroll':
+                this.activeAction = 'UNENROLL';
+                break;
             case 'Force Pay':
                 this.activeAction = 'PAY';
                 break;
@@ -689,6 +729,7 @@ export default class PromoEnrollmentAction extends LightningElement {
         this.selectedOfferCode = this.workingRecord.Req_Offer_Code__c;
         this.selectedRewardCode = this.workingRecord.Req_Reward_Code__c;
         this.selectedReasonCode = this.workingRecord.Req_Reason_Code__c;
+        this.selectedComments = this.workingRecord?.Req_Comments__c || null;//MCPH2
         // Three-tier (US2331519): a saved tier pick is "rewardCode::tierRank" in the reward list
         if (this.workingRecord?.Req_Tier_Rank__c !== undefined && this.workingRecord?.Req_Tier_Rank__c !== null
                 && this.workingRecord?.Req_Reward_Code__c) {
@@ -722,6 +763,11 @@ export default class PromoEnrollmentAction extends LightningElement {
         console.log('start new Enroll');
         this._startNew('ENROLL');
     }
+    //MCPH2
+    handleForceUnenroll() {
+    this.isEditMode = true;
+    this._startNew('UNENROLL');
+}
 
     handleForcePay() {
         console.log('fire off force pay!!!!!');
@@ -804,6 +850,8 @@ export default class PromoEnrollmentAction extends LightningElement {
         this.selectedReasonCode = null;
         this.zafinError = null;
         this.zafinMessage = null;
+        this.selectedComments = null; //MCPH2
+        this.selectedComment = null;  //MCPH2
 
         // ------------------------------------------------------------
         // PROMO CODE (MANUAL FIELD – CLEAN)
@@ -821,6 +869,7 @@ export default class PromoEnrollmentAction extends LightningElement {
         this.transactionTypeValue =
             action === 'ENROLL' ? 'Force Enroll'
                 : action === 'PAY' ? 'Force Pay'
+                : action === 'UNENROLL' ? 'Force Unenroll' //MCPH2
                     : 'Reward Reversal';
 
 
@@ -862,7 +911,7 @@ export default class PromoEnrollmentAction extends LightningElement {
         console.log('show action ', action);
         console.log('show casePromoCode ', this.casePromoCode);
         // Force Enroll only → default from Case
-        if (action === 'ENROLL' && this.casePromoCode) {
+        if ((action === 'ENROLL' || action === 'UNENROLL') && this.casePromoCode) { //MCPH2 {
             this.promoCodeValue = this.casePromoCode.toUpperCase();
         }
         console.log('STATE AFTER _startNew:', {
@@ -1241,7 +1290,7 @@ export default class PromoEnrollmentAction extends LightningElement {
     }
 
     get enrollReversalOnly() {
-        if (this.activeAction == 'ENROLL' || this.activeAction == 'REVERSE') {
+        if (this.activeAction == 'ENROLL' || this.activeAction == 'REVERSE' || this.activeAction === 'UNENROLL') { //MCPH2
             return true;
         }
         return false;
@@ -1315,7 +1364,7 @@ export default class PromoEnrollmentAction extends LightningElement {
 
 
     handleCommentChange(event) {
-        this.selectedComment = event.detail.value;
+        this.selectedComments = event.detail.value; //MCPH2
         console.log('Reason code change fired?');
         this.isDirty = true;
         this.isSaved = false;
