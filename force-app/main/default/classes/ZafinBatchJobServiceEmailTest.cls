@@ -98,6 +98,19 @@ private class ZafinBatchJobServiceEmailTest {
         return log.Id;
     }
 
+    // Staging records of one RADS refresh with an Offer Status (Force Unenroll)
+    private static Id stageRadsOfferStatus(String offerStatus) {
+        API_RADS_Transaction_Log__c log = new API_RADS_Transaction_Log__c();
+        insert log;
+        insert new API_Promotion_Enrollment__c(
+            API_RADS_Transaction_Log__c = log.Id,
+            Offer_Code__c = 'OFFER1',
+            Promo_Code__c = 'PROMO1',
+            Offer_Status__c = offerStatus
+        );
+        return log.Id;
+    }
+
     private static void runBatch(Boolean businessDay, Id logId) {
         ZafinBatchJobService job = new ZafinBatchJobService();
         job.testBusinessDay = businessDay;
@@ -218,6 +231,50 @@ private class ZafinBatchJobServiceEmailTest {
         System.assertEquals(true, stillWaiting(ea.Id), 'Reversal flag N: keep waiting');
     }
 
+    // ---------- Force Unenroll (US2275007, 28A) ----------
+
+    @IsTest
+    static void forceUnenrollCompleteWhenTerminated() {
+        Case c = newCase();
+        Enrollment_Activity__c ea = newActivity(c.Id, 'Force Unenroll', 'OFFER1', threeDaysAgo());
+        Id logId = stageRadsOfferStatus('TERMINATED');
+        runBatch(true, logId);
+        System.assertEquals(false, stillWaiting(ea.Id), 'Offer Status TERMINATED: complete');
+    }
+
+    @IsTest
+    static void forceUnenrollNotTerminatedKeepsWaiting() {
+        Case c = newCase();
+        Enrollment_Activity__c ea = newActivity(c.Id, 'Force Unenroll', 'OFFER1', threeDaysAgo());
+        Id logId = stageRadsOfferStatus('ACTIVE');
+        runBatch(true, logId);
+        System.assertEquals(true, stillWaiting(ea.Id), 'Offer Status not TERMINATED: keep waiting');
+    }
+
+    @IsTest
+    static void forceUnenrollWithPromoCodeOnly() {
+        Case c = newCase();
+        Enrollment_Activity__c ea = newActivity(c.Id, 'Force Unenroll', null, threeDaysAgo());
+        Id logId = stageRadsOfferStatus('TERMINATED');
+        runBatch(true, logId);
+        System.assertEquals(false, stillWaiting(ea.Id), 'Match on Promo Code when there is no Offer Code');
+    }
+
+    @IsTest
+    static void forceUnenrollAlreadyTerminatedKeepsWaiting() {
+        // The offer was TERMINATED before the check, so it is not proof for this request
+        Case c = newCase();
+        insert new Promotion_Enrollment__c(
+            Case_Number__c = c.Id,
+            Offer_Code__c = 'OFFER1',
+            Promo_Code__c = 'PROMO1',
+            Offer_Status__c = 'TERMINATED'
+        );
+        Enrollment_Activity__c ea = newActivity(c.Id, 'Force Unenroll', 'OFFER1', threeDaysAgo());
+        runBatch(true, null);
+        System.assertEquals(true, stillWaiting(ea.Id), 'An old TERMINATED does not complete the request');
+    }
+
     // ---------- Timing and other types ----------
 
     @IsTest
@@ -263,6 +320,8 @@ private class ZafinBatchJobServiceEmailTest {
         System.assertEquals(false, ZafinBatchJobService.hasCompletionRule(''));
         System.assertEquals('', ZafinBatchJobService.activityKind(null));
         System.assertEquals(false, ZafinBatchJobService.isEnrollComplete(null, null));
+        System.assertEquals(false, ZafinBatchJobService.isUnenrollComplete(null, null));
+        System.assertEquals(true, ZafinBatchJobService.hasCompletionRule('force unenroll'));
         System.assertEquals(false, ZafinBatchJobService.isRewardComplete(null, null, true));
         System.assertEquals(false, ZafinBatchJobService.isActivityComplete(null, 'force pay', null, null));
 

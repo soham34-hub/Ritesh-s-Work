@@ -295,9 +295,11 @@ global class ZafinBatchJobService implements Database.Batchable<Enrollment_Activ
         return details.Transaction_Type__c.trim().toLowerCase();
     }
 
+    // US2275007 (28A): Force Unenroll is monitored too
     @TestVisible
     private static Boolean hasCompletionRule(String kind) {
-        return kind == 'force enroll' || kind == 'force pay' || kind == 'reward reversal';
+        return kind == 'force enroll' || kind == 'force pay' || kind == 'reward reversal'
+            || kind == 'force unenroll';
     }
 
     @TestVisible
@@ -322,6 +324,25 @@ global class ZafinBatchJobService implements Database.Batchable<Enrollment_Activ
                 ? sameText(pe.Offer_Code__c, details.Req_Offer_Code__c)
                 : sameText(pe.Promo_Code__c, details.Req_Promo_Code__c);
             if (isMatch && isYes(pe.Enrollment_Flag__c)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // US2275007 (28A): Force Unenroll is complete when RADS shows Offer Status = TERMINATED
+    // on the matching enrollment (same Offer Code, or same Promo Code when the request has no Offer Code)
+    @TestVisible
+    private static Boolean isUnenrollComplete(Enrollment_Activity__c details, List<Promotion_Enrollment__c> enrollments) {
+        if (details == null || enrollments == null) {
+            return false;
+        }
+        Boolean useOfferCode = String.isNotBlank(details.Req_Offer_Code__c);
+        for (Promotion_Enrollment__c pe : enrollments) {
+            Boolean isMatch = useOfferCode
+                ? sameText(pe.Offer_Code__c, details.Req_Offer_Code__c)
+                : sameText(pe.Promo_Code__c, details.Req_Promo_Code__c);
+            if (isMatch && sameText(pe.Offer_Status__c, 'TERMINATED')) {
                 return true;
             }
         }
@@ -362,6 +383,9 @@ global class ZafinBatchJobService implements Database.Batchable<Enrollment_Activ
         if (kind == 'force enroll') {
             return isEnrollComplete(details, enrollmentsByCase.get(details.Case_Number__c));
         }
+        if (kind == 'force unenroll') {
+            return isUnenrollComplete(details, enrollmentsByCase.get(details.Case_Number__c));
+        }
         if (kind == 'force pay' || kind == 'reward reversal') {
             return isRewardComplete(details, rewardsByCase.get(details.Case_Number__c), kind == 'force pay');
         }
@@ -372,7 +396,7 @@ global class ZafinBatchJobService implements Database.Batchable<Enrollment_Activ
     private static Map<Id, List<Promotion_Enrollment__c>> loadEnrollments(Set<Id> caseIds) {
         Map<Id, List<Promotion_Enrollment__c>> byCase = new Map<Id, List<Promotion_Enrollment__c>>();
         for (Promotion_Enrollment__c pe : [
-            SELECT Id, Case_Number__c, Offer_Code__c, Promo_Code__c, Enrollment_Flag__c
+            SELECT Id, Case_Number__c, Offer_Code__c, Promo_Code__c, Enrollment_Flag__c, Offer_Status__c
             FROM Promotion_Enrollment__c
             WHERE Case_Number__c IN :caseIds
         ]) {
