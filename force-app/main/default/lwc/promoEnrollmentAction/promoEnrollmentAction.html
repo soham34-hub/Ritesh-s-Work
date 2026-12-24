@@ -42,6 +42,10 @@
             <lightning-button label="Force Enroll" variant={enrollVariant} onclick={handleForceEnroll}
                disabled={disableEnrollButton}>
             </lightning-button>
+            <!-- MCPH2 -->
+             <lightning-button label="Force Unenroll" variant={unenrollVariant} onclick={handleForceUnenroll}
+               disabled={disableUnenrollButton}>
+             </lightning-button>
             <lightning-button label="Force Pay" variant={payVariant} onclick={handleForcePay}
                disabled={disablePayButton}>
             </lightning-button>
@@ -133,9 +137,6 @@
                         <template if:true={showPromoCode}>
                            <div class="slds-form-element slds-m-bottom_medium">
                               <label class="slds-form-element__label">
-                                 <template if:false={isPromoCodeOptional}>
-                                 <abbr class="slds-required" title="required">*</abbr>
-                                 </template>
                                  Promo Code
                               </label>
                               <div class="slds-form-element__control">
@@ -151,9 +152,9 @@
                         <template for:each={leftDynamicFields} for:item="f">
                            <div key={f.api} class="slds-form-element slds-m-bottom_medium">
                               <label class="slds-form-element__label">{f.label}</label>
-                              <lightning-input-field field-name={f.api} disabled={f.disabled} data-field={f.api}
-                                 variant="label-hidden">
-                              </lightning-input-field>
+                              <lightning-input-field field-name={f.api} value={f.value} disabled={f.disabled} data-field={f.api}
+                                 variant="label-hidden"> 
+                              </lightning-input-field> <!--MCPH2 Adde value attribute -->
                            </div>
                         </template>
                         <template if:true={enrollReversalOnly}>
@@ -164,9 +165,9 @@
                               </label>
                               <div class="slds-form-element__control">
                                  <lightning-input-field field-name="Req_Comments__c" label="Comments"
-                                    variant="label-hidden" onchange={handleCommentChange} disabled={isKeyFieldsDisabled}
-                                    data-field="Req_Comments__c">
-                                 </lightning-input-field>
+                                    variant="label-hidden" value={selectedComments} onchange={handleCommentChange} disabled={isKeyFieldsDisabled}
+                                    data-field="Req_Comments__c"> 
+                                 </lightning-input-field> <!--MCPH2 Adde value attribute -->
                               </div>
                            </div>
                         </template>
@@ -248,13 +249,13 @@
                   <div class="slds-m-top_medium slds-grid slds-gutters slds-grid_align-end">
                      <div class="slds-col slds-grow-none">
                         <template if:true = {canSubmit}>
-                            <lightning-input type="checkbox" label="Force Promotion status"
+                            <lightning-input type="checkbox" label="Acct Status Override"
                                             checked={forceStatusActive} onchange={handleOverrideCheckboxChange}
                                             disabled = {isKeyFieldsDisabled}>
                             </lightning-input>
                         </template>
                         <template if:false = {canSubmit}>
-                            <lightning-input type="checkbox" label="Force Promotion status"
+                            <lightning-input type="checkbox" label="Acct Status Override"
                                             checked={forceStatusActive}
                                             disabled = "true">
                             </lightning-input>
