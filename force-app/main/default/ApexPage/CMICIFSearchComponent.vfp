@@ -1,0 +1,265 @@
+<!-- 
+@Author- Kajal Singh
+@Description - Search componnet for  CIF Interim Search M11 2020 -->
+
+<apex:component id="CIFSearchComponent" controller="CMICIFSearchClient_Controller" allowDML="true" >
+   <style>
+    div.tooltip {
+    float: left;
+  }
+  div.tooltip:hover {
+    background: #ffffff;
+    text-decoration: none;
+  } 
+  div.tooltip span {
+    display: none;
+    padding: 2px 3px;
+    margin-top: 20px;   
+  }
+  div.tooltip:hover span {
+    display: inline;
+    position: absolute;
+    border: 1px solid #cccccc;
+    background: #FFC;;
+    color: #000000;
+  }
+  </style>
+    <!--Below javascript disable Enter key for this component-->
+    <script language="javascript" type="text/javascript">
+        var enableEnter = 0;   
+        function updateVarOnSelect()
+        {
+            enableEnter = 1; 
+        }
+        function stopEnterKey(evt)
+        {
+            var evt = (evt) ? evt : ((event) ? event : null);
+            var node = (evt.target) ? evt.target : ((evt.srcElement) ? evt.srcElement : null);
+            if ((evt.keyCode == 13) && enableEnter == 0)
+            {
+                return false;
+            }            
+        }
+        
+        document.onkeypress = stopEnterKey;
+        
+    </script>
+    
+    <apex:attribute name="caseReference" type="Case" assignTo="{!assignCaseRecord}" description="Fetches the Case Instance"/>
+    <apex:attribute name="invokePoint" type="String" assignTo="{!assignInvocationPoint}" description="Component Invocation Points"/>
+    <apex:attribute name="accountDetailsList" type="Arrangement[]" assignTo="{!assignArrangements}" description="Provides List of Account Details for Modal Popup"/>
+    <apex:attribute name="modalClose" type="Arrangement" assignTo="{!assignModalStatus}" description="This provides reference "/>
+     <!--start of code comparison change-->
+    <apex:attribute name="RACF" type="String" assignTo="{!RACFId}" description="RACF"/>
+     <apex:attribute name="SesionId" type="String" assignTo="{!SessionId}" description="Session"/>
+     <apex:attribute name="Ip" type="String" assignTo="{!IpAddress}" description="IP"/>
+     <apex:attribute name="uname" type="String" assignTo="{!UserName}" description="Usernmame"/>
+     <apex:attribute name="browsertype" type="String" assignTo="{!browser}" description="browser"/>
+    <apex:attribute name="classic" type="Boolean" description="This checks if its called from classic verison or ligtning " default="false"/>
+ 
+    <!--end of code comparison change-->
+    <div id="SearchForm" style="position: relative;">
+        <apex:outputpanel >
+            <apex:actionstatus id="status">
+                <apex:facet name="start">
+                    <div class="waitingSearchDiv" id="el_loading" style="background-color: #fbfbfb;height: 100%;opacity:0.65;width:100%;"> 
+                        <div class="waitingHolder" style="top: 100px; width: 200px;">
+                            <img class="waitingImage" src="/img/loading.gif" title="Please Wait..."/>
+                            <span class="waitingDescription">Please wait...</span>
+                        </div>
+                    </div>
+                </apex:facet>
+            </apex:actionstatus>
+        </apex:outputpanel>
+
+    <apex:outputPanel id="pageTitle" rendered="{!assignInvocationPoint<>'fromCISQuickSearch'}"> 
+        <apex:pageblock title="Search: Client Account" id="pbTitleId">
+        <apex:actionRegion >
+            <apex:pageMessages id="pageMessageDetails" />
+            <apex:pageBlockSection collapsible="false" columns="2"  id="searchBlockSection">
+                <apex:pageblockSectionItem id="SearchByPLV">
+                    <apex:outputLabel style="color:black;font-weight:bold;">Search By :</apex:outputLabel>
+                    <apex:selectList style="margin-left:3%;" id="SearchBy" multiselect="false" size="1" value="{!assignSearchBy}"> 
+                        <apex:actionSupport event="onchange" action="{!SearchBySelectedComponent}" reRender="pageTitle,SearchResults,pbTitleId" status="criteriaStatus"/>
+                        <apex:selectOption itemValue="--NONE--" itemLabel="--NONE--"/>
+                        <apex:selectOption itemValue="PersonName" itemLabel="Person Name"/>
+                        <apex:selectOption itemValue="EntityName" itemLabel="Entity Name"/>
+                        <apex:selectOption itemValue="TIN" itemLabel="SSN/TIN"/>
+                        <apex:selectOption itemValue="CIF" itemLabel="CIF"/>
+                        <!--<apex:selectOption itemValue="AccountNumber" itemLabel="Account Number"/>-->
+                    </apex:selectList>
+                </apex:pageblockSectionItem>
+                <!--Display the Serach Citeria without Organisation value for CD-->
+                
+                <apex:outputPanel style="float:right">
+                     <div class = "requiredInput"  rendered ="{! !classic}">
+                           <div class = "requiredBlock" ></div>                        
+                         </div>
+                    <apex:image value="{!$Resource.mandatorySign}" height="15px" width="5px"  rendered="{!classic}"/>
+                    <apex:outputLabel style="color:black;"> =Indicates Required Fields </apex:outputLabel>
+                </apex:outputPanel>
+                <apex:pageblockSectionItem />
+                <apex:pageblockSectionItem />                
+                
+                    
+                <apex:pageblockSectionItem id="PersonNameSection1" rendered="{!assignIsPersonNameVisible}" dataStyle="left" labelStyle="left">
+                    <apex:outputlabel for="PersonName" value="Last Name :" style="text-wrap:none;"/>
+                    <apex:inputText id="PersonNameTwo" value="{!assignLastName}" size="20">
+                       <div class = "requiredInput"  rendered ="{! !classic}">
+                           <div class = "requiredBlock" ></div>                        
+                         </div>
+                    <apex:image value="{!$Resource.mandatorySign}" height="15px" width="5px"  rendered="{!classic}"/>
+
+                    </apex:inputText>
+                </apex:pageblockSectionItem>
+
+                <apex:pageblockSectionItem id="PersonNameSection2" rendered="{!assignIsPersonNameVisible}" dataStyle="left" labelStyle="left">
+                    <apex:outputlabel for="PersonName" value="First Name :" style="text-wrap:none;"/>
+                    <apex:inputText id="PersonNameOne" value="{!assignFirstName}" size="15">
+                    <div class = "requiredInput"  rendered ="{! !classic}">
+                           <div class = "requiredBlock" ></div>                        
+                         </div>
+                    <apex:image value="{!$Resource.mandatorySign}" height="15px" width="5px"  rendered="{!classic}"/>
+
+                    </apex:inputText>
+                </apex:pageblockSectionItem>
+                
+                <apex:pageblockSectionItem id="EntityNameSection" rendered="{!assignIsEntityNameVisible}" dataStyle="right" labelStyle="left">
+                    <apex:outputlabel for="EntityName" value="Entity Name :" style="text-wrap:none;"/>
+                    <apex:inputText id="EntityName" value="{!assignEntityName}" size="15">
+                         <div class = "requiredInput"  rendered ="{! !classic}">
+                           <div class = "requiredBlock" ></div>                        
+                         </div>
+                    <apex:image value="{!$Resource.mandatorySign}" height="15px" width="5px"  rendered="{!classic}"/>
+
+                    </apex:inputText>
+                </apex:pageblockSectionItem>
+                                     
+                <apex:pageblockSectionItem id="TINSection" rendered="{!assignIsTINVisible}" dataStyle="right" labelStyle="left">
+                    <apex:outputlabel for="TIN" value="SSN/TIN :" style="text-wrap:none;"/>
+                    <apex:inputText onblur="if(this.value==''){this.value='SSN/TIN # : XXXXXXXXX';this.style.color='#c0c0c0';}else{this.style.color='#000000';}" style="COLOR: #c0c0c0" onfocus="this.value='';this.style.color='#000000';" id="TIN" value="{!assignTIN}" size="20">
+                        <div class = "requiredInput"  rendered ="{! !classic}">
+                           <div class = "requiredBlock" ></div>                        
+                         </div>
+                    <apex:image value="{!$Resource.mandatorySign}" height="15px" width="5px"  rendered="{!classic}"/>
+
+                    </apex:inputText>
+                </apex:pageblockSectionItem>
+                                   
+                <apex:pageblockSectionItem id="CIFSection" rendered="{!assignIsCIFVisible}" dataStyle="right" labelStyle="left">
+                    <apex:outputlabel for="CIF" value="CIF :" style="text-wrap:none;"/>
+                    <apex:inputText id="CIF" value="{!assignCIF}" size="15">
+                        <div class = "requiredInput"  rendered ="{! !classic}">
+                           <div class = "requiredBlock" ></div>                        
+                         </div>
+                    <apex:image value="{!$Resource.mandatorySign}" height="15px" width="5px"  rendered="{!classic}"/>
+
+                    </apex:inputText>
+                </apex:pageblockSectionItem>              
+              
+             </apex:pageBlockSection>
+            <br/>
+            <div id="searchSection" align="right">
+                <apex:commandButton id="Search" value="Search" action="{!searchForClient}" reRender="pbTitleId,SearchResults,CustomButtonSection,SearchBy,Criteria,renderMessage,pageMessages,CustomButtonSection1,CustomButtonDivSection"  onclick="updateVarOnSelect();"  status="status"/>
+            </div>
+            </apex:actionRegion>
+        </apex:pageblock>
+     </apex:outputPanel>
+        
+    <apex:pageblock id="SearchResults" >
+                
+        <apex:outputLabel style="font-weight:bold" value="Results:" for="results" rendered="{!assignResultsMessage!=Null}" />
+        <apex:outputText id="results" style="color:red;font-weight:bold;margin-left:10px" value="{!assignResultsMessage}" escape="false"/><br/><br/>
+        
+           <div style="border : solid 2px #000000; padding : 4px; height : {!IF(assignInvocationPoint<>'fromCISQuickSearch','200px','300px')}; overflow : auto;">    
+                <apex:dataTable value="{!assignSearchResults}" var="result" rowClasses="odd,even" styleClass="list">
+                    <apex:column >
+                        <apex:facet name="header">Select</apex:facet>
+                        <input type="radio" name="Selected" value="{!result.CIF}"/>
+                        <apex:param name="Selected" value="{!result.CIF}"/>
+                    </apex:column>
+                    <apex:column value="{!result.Name}">
+                        <apex:facet name="header">Name</apex:facet>
+                    </apex:column>
+                    <apex:column value="{!result.CIF}">
+                        <apex:facet name="header">CIF</apex:facet>
+                    </apex:column>
+                   <apex:column value="{!result.TIN}" rendered="{!assignInvocationPoint!='fromExternalSite'}">
+                       <apex:facet name="header">SSN/TIN</apex:facet>
+                    </apex:column>
+                    
+                    <apex:column rendered="{!assignInvocationPoint!='fromExternalSite'}">
+                        <apex:facet name="header">DOB</apex:facet>
+                        <apex:outputText value="{0,date,MM'-'dd'-'yyyy}"><apex:param value="{!result.DOB}"/></apex:outputText>
+                    </apex:column>
+                    
+                    <apex:column rendered="{!assignInvocationPoint='fromExternalSite'}">
+                        <apex:facet name="header">DOB</apex:facet>
+                        <apex:outputText value="{0,date,MM'-'dd'-****'}"><apex:param value="{!result.DOB}"/></apex:outputText>
+                    </apex:column>
+                    
+                    <apex:column value="{!result.AddressLine1}">
+                        <apex:facet name="header">Address Line1</apex:facet>
+                    </apex:column>
+                    
+                    <apex:column value="{!result.City}">
+                        <apex:facet name="header">City</apex:facet>
+                    </apex:column>
+                    
+                    <apex:column value="{!result.State}">
+                        <apex:facet name="header">State</apex:facet>
+                    </apex:column>
+                    
+                    <apex:column value="{!result.Zip}">
+                        <apex:facet name="header">Zip</apex:facet>
+                    </apex:column>
+                    
+                    <apex:column value="{!result.Country}">
+                        <apex:facet name="header">Country</apex:facet>
+                    </apex:column>
+                </apex:dataTable>
+            </div>
+            <br/>
+            <div align='center'>
+                <apex:actionRegion >
+                <apex:commandButton rendered="{!(assignInvocationPoint=='fromCase' || assignInvocationPoint=='fromCreditDispute')}" immediate="true" action="{!returnToCase}" status="status" reRender="authorizedPartyPanel,accts,clientDetails,accountCIFSearch,renderAccountDetails,accountSearch,nameSearch,accountSearch5,nameSearch5,accountSearch4,nameSearch4,LOBAccountDetailsPanel,accountSearch3,nameSearch3,accountSearch2,nameSearch2,accountSearch1,nameSearch1,accountDetailsAdded, ClientInfoPanelForComplaint, clientfollowupsection, ClientFollowUpSection, clientFollowUpSection, contactMethodFields, ClientSectionAfterBypassingSearchClient, ClientSectionAfterBypassingSearchClient1, ClientSectionAfterBypassingSearchClient2, ClientSectionAfterBypassingSearchClient3,renderAccountDetailsForCreateClient,ClientInfoPanel,ClientInfoPanel1,ClientInfoPanel2,ClientInfoPanel3,ClientInfoPanel4,LOBAccountDetailsPanel,lobAccountDetailsPanel,LobAccountDetailsPanel,accountFields,authorisedThirdParty" value="Select & Return To Case"/>
+      
+                </apex:actionRegion>
+        </div>
+        
+        <apex:pageBlockSection rendered="{!AND(assignInvocationPoint == 'FromSalesforce',isCreateButtonDisplayed)}">
+            <apex:pageBlockSectionItem >
+                <apex:outputLabel value="Bypass Client Search"/>
+            	<apex:inputCheckbox value="{!bypaassClientSearchValue}" disabled="true"/>
+           </apex:pageBlockSectionItem>
+                <apex:pageBlockSectionItem >
+                    <apex:outputLabel value="Reason for Bypass"/>
+                    <apex:actionRegion >
+                    <apex:selectList size="1" value="{!reasonForBypassValues}">
+                    
+                        <apex:selectOptions value="{!reasonForBypassValuesItems}"/>
+                        
+                    </apex:selectList>
+                        </apex:actionRegion>
+                
+                </apex:pageBlockSectionItem>
+            </apex:pageBlockSection>
+
+        
+             </apex:pageblock>
+    
+        	
+        		        
+        
+    <apex:pageBlock id="CustomButtonSection" rendered="{!IF((assignInvocationPoint<>'fromCase' && assignInvocationPoint<>'fromCreditDispute'),True,False)}">
+        <div align="right" id="CustomButtonDivSection"> 
+            <apex:commandButton action="{!selectCIFAccountAndRedirect }" value="Select" rendered="{!assignInvocationPoint == 'fromCISQuickSearch' }" disabled="{!(!isCreateButtonDisplayed && (assignsearchResults.size == 0))}" />
+            <apex:commandButton action="{!selectCIFAccountAndRedirect }" value="Select" rendered="{!assignInvocationPoint <> 'fromCISQuickSearch' }" disabled="{!isCreateButtonDisplayed}" />            
+            <apex:commandButton rendered="{!assignInvocationPoint<>'fromCISQuickSearch' }" action="{!Refresh}" value="Refresh" disabled="{!isCreateButtonDisplayed}"/>
+            <apex:commandButton rendered="{!(assignInvocationPoint <> 'fromCase'&& isCreateButtonDisplayed)}" action="{!createComplaint}" value="Create Complaint" />            
+            
+        </div>
+    </apex:pageBlock>
+    
+    <div></div></div>
+</apex:component>

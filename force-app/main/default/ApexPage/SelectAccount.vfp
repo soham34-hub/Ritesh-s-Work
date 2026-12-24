@@ -1,0 +1,51 @@
+<apex:component controller="SelectAccountComponent_Controller" allowDML="true">
+    <!-- The values of the case are being passed from the controller in the caseReference attribute and the total count of pages is passed in the attribute totalAvailablePages -->
+    <apex:attribute name="caseReference" type="Case" assignTo="{!assignCaseRecord}" description="Fetches the Case Instance"/>
+    <apex:attribute name="modalStatus" type="Arrangement" assignTo="{!assignArrangement}" description="Fetches the Arrangement Instance"/>
+    <div align="center">
+        <apex:actionstatus id="status">
+            <apex:facet name="start">
+                <div class="waitingSearchDiv" id="el_loading" style="background-color: #fbfbfb;height: 100%;opacity:0.05;width:100%;"> 
+                    <div class="waitingHolder" style="top: 120px; width: 350px;">
+                        <img class="waitingImage" src="/img/loading.gif" title="Please Wait..."/>
+                        <span class="waitingDescription">Please wait...</span>
+                    </div>
+                </div>
+             </apex:facet>
+        </apex:actionstatus>
+        
+        <div align="center"> 
+            <h1>SELECT ACCOUNT FOR: {!assignCaseRecord.Client_Name__c}</h1>
+        </div>
+        <br/>
+        <apex:pageblock id="selectAccountTitleId">
+            <!-- The two columns of the data table holds the accountNumber and the account types associated with the client -->
+            <apex:dataTable id="accountsListSection" value="{!assignAccountList}" var="accList" headerClass="headerStyle" cellspacing="3px"  columnsWidth="50px,150px,150px" columns="3">
+                <apex:column headerValue="">
+                    <input type="radio" name="Selected" value="{!accList.accountTypeAccountNumberCombination}"/>
+                    <!--<apex:actionSupport action="{!addAccountToCase}" status="status" reRender="accountDetailsAdded" immediate="true" event="onclick"/>-->
+                </apex:column>
+                <apex:column headerValue="Account Number" value="{!accList.accountNumber}"/>
+                <apex:column headerValue="Account Type" value="{!accList.accountType}"/>
+            </apex:dataTable>
+            <br/>
+            <apex:commandButton action="{!retrievePreviousSetOfAccounts}" immediate="true" status="status" value="Previous" disabled="{!assigncurrentPageNumber=='1'}" rerender="selectAccountTitleId,accountsListSection"/>
+            &nbsp;&nbsp;&nbsp;<h1>{!assigncurrentPageNumber}</h1>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+            <apex:commandButton action="{!retrieveNextSetOfAccounts}" immediate="true" status="status" value="Next" disabled="{!assigncurrentPageNumber==assignTotalPageNumber}" rerender="selectAccountTitleId,accountsListSection" />
+        </apex:pageBlock>
+    </div>
+    
+    <div style="text-align:center">
+        <apex:commandButton immediate="true" action="{!addAccountToCase}" status="status" reRender="accountDetailsAdded, accNoAndType, renderAccountDetailsForCreateClient, nameSearch, renderAccountDetails, AccountDetail, renderAccountDetails1, AccountDetail2, renderAccountDetailsForCreateClient1, renderAccountDetails2, renderAccountDetailsForCreateClient2, renderAccountDetails3, renderAccountDetailsForCreateClient3, renderAccountDetailSection, accountDetailsAdded,selectAccountModal" value="Select & Return To Case"/>
+    </div>
+    <style>
+        <!--This provides the Header styling for the pages -->
+        .headerStyle
+        {
+            width:300px;
+            text-align:center;
+            background-color:#E8E8E8;
+                        
+        }
+    </style>
+</apex:component>
