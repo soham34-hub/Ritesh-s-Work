@@ -15,12 +15,21 @@ public class Enrollment_Activity_Handler {
         for (Enrollment_Activity__c ea : newRecs) {
             Case c = caseMap.get(ea.Case_Number__c);
       	      if (c == null) continue;
+        // US2230811: copy of the record before the Case values are set
+        Enrollment_Activity__c selectedValues = ea.clone(true);
     	ea.Req_Opening_Date__c       = c.Promotion_Account_Opening_Date__c;
 		ea.Req_Account_Cycle_Type__c = 'CALENDAR';
 		ea.Req_Account_Status__c     = c.Promotion_Account_Status__c;
         ea.Req_Primary_CIF__c = dropLeadingZeros(c.Promotion_CIF__c);
         ea.Req_Source__c =    c.CaseNumber; // may need to be updated to ID?> 
         ea.Req_Account__c =  dropLeadingZeros(c.Account_Number__c);    
+        // US2230811: keep the selected account, do not replace it with the Case account
+        if (ea.Account_Selected__c == true) {
+            ea.Req_Opening_Date__c = selectedValues.Req_Opening_Date__c;
+            ea.Req_Account_Status__c = selectedValues.Req_Account_Status__c;
+            ea.Req_Primary_CIF__c = dropLeadingZeros(selectedValues.Req_Primary_CIF__c);
+            ea.Req_Account__c = dropLeadingZeros(selectedValues.Req_Account__c);
+        }
 		if (ea.Zafin_Request__c != 'Sent') {
     		ea.Req_Initiator_2__c = runningUser.Truist__Truist_User_ID__c;
 		}

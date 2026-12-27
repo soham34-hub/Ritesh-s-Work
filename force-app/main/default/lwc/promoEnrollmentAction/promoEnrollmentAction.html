@@ -133,10 +133,27 @@
                      <!-- LEFT COLUMN -->
                      <!-- ===================== -->
                      <div class="slds-col slds-size_1-of-2">
+                        <!-- US2230811: SELECT ACCOUNT -->
+                        <div class="slds-form-element slds-m-bottom_medium">
+                           <label class="slds-form-element__label">
+                              <abbr class="slds-required" title="required">*</abbr>
+                              Select Account
+                           </label>
+                           <div class="slds-form-element__control">
+                              <lightning-combobox class="selectaccount" label="Select Account"
+                                 variant="label-hidden" value={selectedAccount} options={accountOptions}
+                                 placeholder={accountPlaceholder} onchange={handleAccountChange}
+                                 disabled={isAccountDisabled}>
+                              </lightning-combobox>
+                           </div>
+                        </div>
                         <!-- ✅ PROMO CODE (MANUAL FIELD) -->
                         <template if:true={showPromoCode}>
                            <div class="slds-form-element slds-m-bottom_medium">
                               <label class="slds-form-element__label">
+                                 <template if:false={isPromoCodeOptional}>
+                                 <abbr class="slds-required" title="required">*</abbr>
+                                 </template>
                                  Promo Code
                               </label>
                               <div class="slds-form-element__control">

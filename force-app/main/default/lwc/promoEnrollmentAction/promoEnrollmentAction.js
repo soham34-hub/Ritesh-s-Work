@@ -16,6 +16,9 @@ import basicEARUpdates from '@salesforce/apex/PromoEnrollmentActionController.ba
 import runingUserProfileAndPermissionSets from '@salesforce/apex/PromoEnrollmentActionController.runingUserProfileAndPermissionSets';
 import sendPromoActionFromLwc from '@salesforce/apex/PromoEnrollmentActionController.sendPromoActionFromLwc';
 import markZafinSuccess from '@salesforce/apex/PromoEnrollmentActionController.markZafinSuccess';
+// US2230811: Select Account
+import getSelectableAccounts from '@salesforce/apex/PromoEnrollmentActionController.getSelectableAccounts';
+import saveWithSelectedAccount from '@salesforce/apex/PromoEnrollmentActionController.saveWithSelectedAccount';
 
 const SAVE_REWARD_CODE_TO_FIELD = 'Req_Reward_Code__c';
 const BASE_LEFT_WITH_TXN = [{ api: 'Transaction_Type__c', label: 'Transaction Type', disabled: true }];
@@ -117,6 +120,12 @@ export default class PromoEnrollmentAction extends LightningElement {
     ReqAccountDisplay;
     fieldAccess;
     effectiveDate;
+
+    // US2230811: Select Account
+    accountOptions = [];
+    @track selectedAccount = null; // "accountNumber::accountType"
+    isAccountsLoading = false;
+    accountLoadId = 0;
 
 
     enrollmentActivityColumns = [
@@ -415,6 +424,10 @@ export default class PromoEnrollmentAction extends LightningElement {
 
 
     get areRequiredFieldsFilled() {
+        // US2230811: an account is required for all Force Activity types
+        if (!this.selectedAccount) {
+            return false;
+        }
         const required = this.requiredFieldsByAction[this.activeAction] || [];
         console.log('this.selectedOfferCode ', this.selectedOfferCode);
         console.log('this.selectedRewardCode ', this.selectedRewardCode);
@@ -486,6 +499,63 @@ export default class PromoEnrollmentAction extends LightningElement {
     }
 
 
+
+    // US2230811: Select Account
+    get isAccountDisabled() {
+        return this.isKeyFieldsDisabled || this.isAccountsLoading;
+    }
+
+    get accountPlaceholder() {
+        return this.isAccountsLoading ? 'Loading accounts...' : 'Select an account';
+    }
+
+    handleAccountChange(event) {
+        this.isDirty = true;
+        this.selectedAccount = event.detail.value;
+    }
+
+    // Clears the old selection. The returned id stops a slow, older load from filling a newer form.
+    _resetAccounts() {
+        this.accountLoadId += 1;
+        this.accountOptions = [];
+        this.selectedAccount = null;
+        this.isAccountsLoading = true;
+        return this.accountLoadId;
+    }
+
+    // Loads the accounts of the client and selects the default account (exact match)
+    async _loadAccounts(loadId, defaultAccount) {
+        if (loadId !== this.accountLoadId) {
+            return;
+        }
+        try {
+            const data = await getSelectableAccounts({ caseId: this.recordId });
+            if (loadId !== this.accountLoadId) {
+                return;
+            }
+            this.accountOptions = data || [];
+            const defaultNumber = this.removeLeadingZeros(defaultAccount);
+            const match = this.accountOptions.find(option => option.name === defaultNumber);
+            this.selectedAccount = match ? match.value : null;
+        } catch (error) {
+            if (loadId !== this.accountLoadId) {
+                return;
+            }
+            console.error('getSelectableAccounts error', error);
+            this._toast(error?.body?.message || 'The accounts could not be loaded.', 'error');
+        }
+        this.isAccountsLoading = false;
+    }
+
+    // A sent request is locked, so it only shows the account that was sent
+    _showSentAccount(loadId, sentAccount) {
+        if (loadId !== this.accountLoadId) {
+            return;
+        }
+        this.accountOptions = sentAccount ? [{ label: sentAccount, value: sentAccount }] : [];
+        this.selectedAccount = sentAccount || null;
+        this.isAccountsLoading = false;
+    }
 
     handlePromoCodeChange(event) {
         this.isDirty = true;
@@ -667,6 +737,7 @@ export default class PromoEnrollmentAction extends LightningElement {
 
 
     async openActivityForEdit(row) {
+        const accountLoadId = this._resetAccounts(); // US2230811
         // this.isSaved = false;
         // this.isDirty = false;
         await this.fetchHeaderData();
@@ -752,6 +823,13 @@ export default class PromoEnrollmentAction extends LightningElement {
         }
 
         this._applyPendingOffer();
+
+        // US2230811: show the saved account
+        if (this.workingRecord?.Zafin_Request__c === 'Sent') {
+            this._showSentAccount(accountLoadId, this.workingRecord.Req_Account__c);
+        } else {
+            this._loadAccounts(accountLoadId, this.workingRecord?.Req_Account__c);
+        }
     }
     @track enrommentRecordName
     @track zafinMessage = null;
@@ -816,6 +894,7 @@ export default class PromoEnrollmentAction extends LightningElement {
 
     async _startNew(action) {
         console.log('Strat new fired!!')
+        const accountLoadId = this._resetAccounts(); // US2230811
         // ------------------------------------------------------------
         // BASIC FORM STATE
         // ------------------------------------------------------------
@@ -914,6 +993,9 @@ export default class PromoEnrollmentAction extends LightningElement {
         if ((action === 'ENROLL' || action === 'UNENROLL') && this.casePromoCode) { //MCPH2 {
             this.promoCodeValue = this.casePromoCode.toUpperCase();
         }
+        // US2230811: load the accounts and default to the Case account
+        this._loadAccounts(accountLoadId, this.accountNumber);
+
         console.log('STATE AFTER _startNew:', {
             action: this.activeAction,
             promoCodeValue: this.promoCodeValue,
@@ -1050,6 +1132,7 @@ export default class PromoEnrollmentAction extends LightningElement {
         console.log('Save button Clicked');
         event.preventDefault();
         const fields = event.detail.fields;
+        this.isBusy = true; // US2230811: Save waits for CIF, so stop a second click
         // Acct Status Override: save this attempt's checkbox value to the Case before Save
         if (this.canSubmit) {
             try {
@@ -1059,7 +1142,7 @@ export default class PromoEnrollmentAction extends LightningElement {
             }
         }
         try {
-            const result = await basicEARUpdates({
+            const result = await saveWithSelectedAccount({ // US2230811
                 enrollmentActionRecordId: this.editingRecordId,
                 caseId: this.recordId,
                 offerCode: this.selectedOfferCode,
@@ -1068,6 +1151,7 @@ export default class PromoEnrollmentAction extends LightningElement {
                 selectedRewardCode: this.selectedRewardCode,
                 TransactionType: this.transactionTypeValue, //fields.Transaction_Type__c,
                 Comments: fields.Req_Comments__c,
+                selectedAccount: this.selectedAccount, // US2230811
                 employeId: this.usercode
 
             });
@@ -1087,7 +1171,9 @@ export default class PromoEnrollmentAction extends LightningElement {
                 'basicEARUpdates error:',
                 error?.body?.message || error
             );
+            this._toast(error?.body?.message || 'The record was not saved.', 'error'); // US2230811
         }
+        this.isBusy = false; // US2230811
     }
 
 

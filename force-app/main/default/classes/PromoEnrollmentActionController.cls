@@ -54,6 +54,17 @@ system.debug('Params: ' +
     caseData = [SELECT id, Account_Number__c, Promotion_Account_Opening_Date__c, Promotion_CIF__c,
                  Promotion_Account_Product_Code__c,caseNumber,Force_Status_Active__c, Promotion_Account_Status__c
                  From case where id =: caseId];
+    // US2230811: use the account selected in Force Activity instead of the Case account.
+    // These Case values are changed in memory only. The override below stays off, because it works on the Case account.
+    if (selectedAccountDetail != null) {
+        caseData[0].Force_Status_Active__c = false;
+        caseData[0].Account_Number__c = selectedAccountDetail.accountNumber;
+        caseData[0].Promotion_Account_Opening_Date__c = selectedAccountDetail.openDate;
+        caseData[0].Promotion_CIF__c = selectedAccountDetail.primaryCif;
+        caseData[0].Promotion_Account_Product_Code__c = selectedAccountDetail.productCode;
+        record.Req_Account_Status__c = selectedAccountDetail.status;
+        record.Account_Selected__c = true;
+    }
                                                 if(caseData[0].Force_Status_Active__c == true && caseData[0].Promotion_Account_Status__c != 'ACTIVE' && runingUserProfileAndPermissionSets().submitButton && caseData[0].Promotion_Account_Status__c == 'CLOSED' && TransactionType == 'Force Enroll'){
                                                     
                                                    Case caseToUpdateforOveride = new Case(Id = caseId,
@@ -101,6 +112,36 @@ system.debug('Params: ' +
         record.Req_Initiator_2__c = employeId;
         upsert(record);
         return record.id;
+    }
+
+    // US2230811: details of the account selected in Force Activity. Null = the Case account is used, as before.
+    private static ForceActivityAccountService.SelectedAccount selectedAccountDetail;
+
+    // US2230811: accounts for the Select Account list in Force Activity
+    @AuraEnabled
+    public static List<ComboboxOption> getSelectableAccounts(Id caseId) {
+        return ForceActivityAccountService.getSelectableAccounts(caseId);
+    }
+
+    // US2230811: saves the Enrollment Activity with the selected account. The CIF callouts run before the save.
+    @AuraEnabled
+    public static String saveWithSelectedAccount(Id enrollmentActionRecordId, Id caseId, String offerCode,
+                                                 String casePromo, String selectedReasonCode, String selectedRewardCode,
+                                                 String TransactionType, String Comments, String employeId, String selectedAccount) {
+        selectedAccountDetail = ForceActivityAccountService.getSelectedAccount(caseId, selectedAccount);
+
+        // Acct Status Override: works on the selected DDA account. The Case status is not changed.
+        if (getCaseLite(caseId).Force_Status_Active__c == true
+                && TransactionType != 'Force Unenroll'
+                && selectedAccountDetail.accountType == 'DDA'
+                && selectedAccountDetail.status == 'CLOSED'
+                && runingUserProfileAndPermissionSets().submitButton) {
+            selectedAccountDetail.status = 'ACTIVE';
+        }
+        String recordId = basicEARUpdates(enrollmentActionRecordId, caseId, offerCode, casePromo, selectedReasonCode,
+                                          selectedRewardCode, TransactionType, Comments, employeId);
+        selectedAccountDetail = null;
+        return recordId;
     }
 
     @AuraEnabled(cacheable=false)
