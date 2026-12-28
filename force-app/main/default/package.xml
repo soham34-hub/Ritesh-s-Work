@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- US2230811 (DR-4350-4) Account Selection in Force Activity. Source: DEVM0227. Target: AITC3 -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>Enrollment_Activity__c.Account_Selected__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>Enrollment_Activity_Handler</members>
+        <members>ForceActivityAccountService</members>
+        <members>ForceActivityAccountServiceTest</members>
+        <members>PromoEnrollmentActionController</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>promoEnrollmentAction</members>
+        <name>LightningComponentBundle</name>
+    </types>
+    <types>
+        <members>Promotion_Escalation_Approver</members>
+        <members>Promotion_Escalation_Reviewer</members>
+        <name>PermissionSet</name>
+    </types>
+    <version>66.0</version>
+</Package>
