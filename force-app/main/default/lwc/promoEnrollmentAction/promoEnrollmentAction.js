@@ -18,7 +18,9 @@ import sendPromoActionFromLwc from '@salesforce/apex/PromoEnrollmentActionContro
 import markZafinSuccess from '@salesforce/apex/PromoEnrollmentActionController.markZafinSuccess';
 // US2230811: Select Account
 import getSelectableAccounts from '@salesforce/apex/PromoEnrollmentActionController.getSelectableAccounts';
-import saveWithSelectedAccount from '@salesforce/apex/PromoEnrollmentActionController.saveWithSelectedAccount';
+// US2230831: payment amount and override
+import getRadsPaymentAmount from '@salesforce/apex/PromoEnrollmentActionController.getRadsPaymentAmount';
+import saveWithPaymentAmount from '@salesforce/apex/PromoEnrollmentActionController.saveWithPaymentAmount';
 
 const SAVE_REWARD_CODE_TO_FIELD = 'Req_Reward_Code__c';
 const BASE_LEFT_WITH_TXN = [{ api: 'Transaction_Type__c', label: 'Transaction Type', disabled: true }];
@@ -126,6 +128,14 @@ export default class PromoEnrollmentAction extends LightningElement {
     @track selectedAccount = null; // "accountNumber::accountType"
     isAccountsLoading = false;
     accountLoadId = 0;
+
+    // US2230831: payment amount and override (Force Pay, Reward Reversal)
+    sourceAmount = null;        // RADS amount
+    savedSourceAmount = null;   // RADS amount on the saved record
+    requestedAmount = null;     // amount entered with the override
+    overridePayment = false;
+    paymentRewardId = null;     // Promotion_Rewards__c.Id, set when the RADS amount is loaded
+    paymentLoadId = 0;
 
 
     enrollmentActivityColumns = [
@@ -253,6 +263,7 @@ export default class PromoEnrollmentAction extends LightningElement {
                                     && currentActivity.Req_Reward_Code__c) {
                                 this.selectedRewardCode = `${currentActivity.Req_Reward_Code__c}::${Number(currentActivity.Req_Tier_Rank__c)}`;
                             }
+                            this._showSavedPayment(currentActivity); // US2230831
                         }
 
 
@@ -428,6 +439,10 @@ export default class PromoEnrollmentAction extends LightningElement {
         if (!this.selectedAccount) {
             return false;
         }
+        // US2230831: a payment amount is required for Force Pay and Reward Reversal
+        if (!this.isPaymentReady) {
+            return false;
+        }
         const required = this.requiredFieldsByAction[this.activeAction] || [];
         console.log('this.selectedOfferCode ', this.selectedOfferCode);
         console.log('this.selectedRewardCode ', this.selectedRewardCode);
@@ -555,6 +570,133 @@ export default class PromoEnrollmentAction extends LightningElement {
         this.accountOptions = sentAccount ? [{ label: sentAccount, value: sentAccount }] : [];
         this.selectedAccount = sentAccount || null;
         this.isAccountsLoading = false;
+    }
+
+    // US2230831: payment amount and override
+    get paymentAmount() {
+        return this.overridePayment ? this.requestedAmount : this.sourceAmount;
+    }
+
+    get isPaymentAmountDisabled() {
+        return this.isKeyFieldsDisabled || !this.overridePayment;
+    }
+
+    get isOverridePaymentDisabled() {
+        return this.isKeyFieldsDisabled || !this.paymentRewardId;
+    }
+
+    get paymentHelp() {
+        return !this.isPromoLocked && this.paymentRewardId && this.sourceAmount === null && !this.overridePayment
+            ? 'RADS has no payment amount for this reward. Select Override Payment Amount to enter the amount.'
+            : null;
+    }
+
+    get isPaymentReady() {
+        if (!this.payReversalOnly) {
+            return true;
+        }
+        if (!this.paymentRewardId) {
+            return false;
+        }
+        if (this.overridePayment) {
+            return this._toAmount(this.requestedAmount) !== null && !!(this.selectedComments || '').trim();
+        }
+        return this.sourceAmount !== null;
+    }
+
+    handleOverridePaymentChange(event) {
+        this.isDirty = true;
+        this.overridePayment = event.target.checked;
+        // Checked: start with the RADS amount. Cleared: back to the RADS amount.
+        this.requestedAmount = this.overridePayment ? this.sourceAmount : null;
+    }
+
+    handlePaymentAmountChange(event) {
+        this.isDirty = true;
+        this.requestedAmount = event.detail.value;
+    }
+
+    // The entered amount as a number with up to 2 decimals. Anything else = null.
+    _toAmount(value) {
+        if (value === null || value === undefined || value === '') {
+            return null;
+        }
+        const amount = Number(value);
+        return Number.isFinite(amount) && Math.round(amount * 100) / 100 === amount ? amount : null;
+    }
+
+    _resetPayment() {
+        this.paymentLoadId += 1; // stops a slow, older load
+        this.paymentRewardId = null;
+        this.sourceAmount = null;
+        this.savedSourceAmount = null;
+        this.requestedAmount = null;
+        this.overridePayment = false;
+    }
+
+    // Shows the payment values of a saved record. The current RADS amount is loaded later with the rewards.
+    _openPayment(record) {
+        this._resetPayment();
+        if (!this.payReversalOnly || !record) {
+            return;
+        }
+        this.sourceAmount = record.Req_Source_Amount__c ?? null;
+        this.savedSourceAmount = this.sourceAmount;
+        this.overridePayment = record.Payment_Override__c === true;
+        this.requestedAmount = this.overridePayment ? this._toAmount(record.Req_Reward_Value__c) : null;
+    }
+
+    // After Save or Refresh: show the RADS amount that is on the record
+    _showSavedPayment(record) {
+        if (!this.payReversalOnly) {
+            return;
+        }
+        this.paymentRewardId = this._findSelectedReward()?.Id || null;
+        if (record.Req_Source_Amount__c !== undefined) {
+            this.sourceAmount = record.Req_Source_Amount__c;
+        }
+    }
+
+    _findSelectedReward() {
+        const wrapper = (this.offerRewards || []).find(w => w.enrollmentRecord?.Id === this.selectedEnrollmentId);
+        const [code, tier] = (this.selectedRewardCode || '').split('::');
+        return (wrapper?.rewardList || []).map(rw => rw.reward).find(r => {
+            const hasTier = r.Tier_Rank__c !== undefined && r.Tier_Rank__c !== null;
+            return code && r.Reward_Code__c === code && (tier === undefined ? !hasTier : hasTier && Number(r.Tier_Rank__c) === Number(tier));
+        });
+    }
+
+    // Loads the current RADS amount of the selected reward. A sent request keeps the amounts that were sent.
+    async _loadPaymentAmount() {
+        if (!this.payReversalOnly || this.zafinStatusDisplay === 'Sent') {
+            return;
+        }
+        this.paymentLoadId += 1;
+        const loadId = this.paymentLoadId;
+        this.paymentRewardId = null;
+        const reward = this._findSelectedReward();
+        if (!reward) {
+            this.sourceAmount = null;
+            return;
+        }
+        try {
+            const amount = await getRadsPaymentAmount({ caseId: this.recordId, rewardId: reward.Id });
+            if (loadId !== this.paymentLoadId) {
+                return;
+            }
+            this.sourceAmount = amount ?? null;
+            this.paymentRewardId = reward.Id;
+            // The RADS amount is not the one on the saved record: Save is needed before Submit
+            if (this.editingRecordId && this.sourceAmount !== this.savedSourceAmount) {
+                this.isDirty = true;
+            }
+        } catch (error) {
+            if (loadId !== this.paymentLoadId) {
+                return;
+            }
+            console.error('getRadsPaymentAmount error', error);
+            this._toast(error?.body?.message || 'The payment amount could not be loaded.', 'error');
+        }
     }
 
     handlePromoCodeChange(event) {
@@ -822,6 +964,7 @@ export default class PromoEnrollmentAction extends LightningElement {
             this.effectiveDate = this.today;
         }
 
+        this._openPayment(this.workingRecord); // US2230831
         this._applyPendingOffer();
 
         // US2230811: show the saved account
@@ -895,6 +1038,7 @@ export default class PromoEnrollmentAction extends LightningElement {
     async _startNew(action) {
         console.log('Strat new fired!!')
         const accountLoadId = this._resetAccounts(); // US2230811
+        this._resetPayment(); // US2230831
         // ------------------------------------------------------------
         // BASIC FORM STATE
         // ------------------------------------------------------------
@@ -1077,6 +1221,7 @@ export default class PromoEnrollmentAction extends LightningElement {
         console.log('selectedEnrollmentId', this.selectedEnrollmentId);
 
         this.rewardOptions = [];
+        this._resetPayment(); // US2230831: the amount belongs to one reward
 
         if (this.selectedEnrollmentId) {
             this.loadRewardsImperatively();
@@ -1125,6 +1270,8 @@ export default class PromoEnrollmentAction extends LightningElement {
         this.isDirty = true;
         this.selectedRewardCode = event.detail.value;
         this._setFieldValue('Req_Reward_Code__c', this.selectedRewardCode);
+        this._resetPayment(); // US2230831
+        this._loadPaymentAmount(); // US2230831
     }
 
 
@@ -1142,7 +1289,7 @@ export default class PromoEnrollmentAction extends LightningElement {
             }
         }
         try {
-            const result = await saveWithSelectedAccount({ // US2230811
+            const result = await saveWithPaymentAmount({ // US2230811, US2230831
                 enrollmentActionRecordId: this.editingRecordId,
                 caseId: this.recordId,
                 offerCode: this.selectedOfferCode,
@@ -1152,6 +1299,9 @@ export default class PromoEnrollmentAction extends LightningElement {
                 TransactionType: this.transactionTypeValue, //fields.Transaction_Type__c,
                 Comments: fields.Req_Comments__c,
                 selectedAccount: this.selectedAccount, // US2230811
+                rewardId: this.paymentRewardId, // US2230831
+                overridePayment: this.overridePayment, // US2230831
+                requestedAmount: this.overridePayment ? this._toAmount(this.requestedAmount) : null, // US2230831
                 employeId: this.usercode
 
             });
@@ -1373,10 +1523,14 @@ export default class PromoEnrollmentAction extends LightningElement {
         }
 
         this.rewardHelp = null;
+        this._loadPaymentAmount(); // US2230831
     }
 
     get enrollReversalOnly() {
         if (this.activeAction == 'ENROLL' || this.activeAction == 'REVERSE' || this.activeAction === 'UNENROLL') { //MCPH2
+            return true;
+        }
+        if (this.activeAction === 'PAY') { // US2230831: Comments also show for Force Pay
             return true;
         }
         return false;

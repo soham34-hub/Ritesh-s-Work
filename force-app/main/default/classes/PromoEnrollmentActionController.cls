@@ -110,6 +110,12 @@ system.debug('Params: ' +
         record.Transaction_Type__c = TransactionType;
         record.Req_Comments__c = Comments;
         record.Req_Initiator_2__c = employeId;
+        // US2230831 / US2230833: payment amounts of Force Pay and Reward Reversal
+        if (paymentDetail != null) {
+            record.Req_Source_Amount__c = paymentDetail.sourceAmount;
+            record.Req_Reward_Value__c = paymentDetail.requestedAmount;
+            record.Payment_Override__c = paymentDetail.isOverride;
+        }
         upsert(record);
         return record.id;
     }
@@ -144,6 +150,35 @@ system.debug('Params: ' +
         return recordId;
     }
 
+    // US2230831: payment amounts to save. Null = no payment amount (Force Enroll, Force Unenroll).
+    private static ForceActivityPaymentService.Payment paymentDetail;
+
+    // US2230831: current RADS payment amount of the selected reward
+    @AuraEnabled
+    public static Decimal getRadsPaymentAmount(Id caseId, Id rewardId) {
+        return ForceActivityPaymentService.getRadsAmount(caseId, rewardId);
+    }
+
+    // US2230831 / US2230833: saves the Enrollment Activity with the selected account and the payment amounts
+    @AuraEnabled
+    public static String saveWithPaymentAmount(Id enrollmentActionRecordId, Id caseId, String offerCode,
+                                               String casePromo, String selectedReasonCode, String selectedRewardCode,
+                                               String TransactionType, String Comments, String employeId, String selectedAccount,
+                                               Id rewardId, Boolean overridePayment, Decimal requestedAmount) {
+        if (TransactionType == 'Force Pay' || TransactionType == 'Reward Reversal') {
+            // Reviewer and Approver can override (saveButton is true for both)
+            if (overridePayment == true && !runingUserProfileAndPermissionSets().saveButton) {
+                throw new AuraHandledException('You do not have permission to override the payment amount.');
+            }
+            paymentDetail = ForceActivityPaymentService.getPayment(caseId, offerCode, selectedRewardCode, rewardId,
+                                                                   overridePayment, requestedAmount, Comments);
+        }
+        String recordId = saveWithSelectedAccount(enrollmentActionRecordId, caseId, offerCode, casePromo, selectedReasonCode,
+                                                  selectedRewardCode, TransactionType, Comments, employeId, selectedAccount);
+        paymentDetail = null;
+        return recordId;
+    }
+
     @AuraEnabled(cacheable=false)
     public static CaseInfo getCaseInfo(Id caseId) {
         System.debug('PromoEnrollmentActionController.getCaseInfo caseId => ' + caseId);
@@ -175,6 +210,7 @@ system.debug('Params: ' +
                    Req_Offer_Code__c,Req_Reward_Code__c,Req_Account__c,Req_Reason_Code__c,Case_Number_Text__c,
                    Req_Promo_Code__c,Resp_Promo_Code__c,Resp_Error__c,Resp_Message__c,Req_Initiator_2__c
                    ,Req_Tier_Rank__c
+                   ,Req_Comments__c,Req_Source_Amount__c,Req_Reward_Value__c,Payment_Override__c
             FROM Enrollment_Activity__c
             WHERE Case_Number__c = :caseId
             ORDER BY CreatedDate DESC

@@ -177,7 +177,9 @@
                         <template if:true={enrollReversalOnly}>
                            <div class="slds-form-element slds-m-bottom_medium">
                               <label class="slds-form-element__label">
-
+                                 <template if:true={overridePayment}>
+                                    <abbr class="slds-required" title="required">*</abbr>
+                                 </template>
                                  Comments
                               </label>
                               <div class="slds-form-element__control">
@@ -233,6 +235,20 @@
                                        {rewardHelp}
                                     </div>
                                  </template>
+                                 <!-- US2230831: PAYMENT AMOUNT AND OVERRIDE -->
+                                 <div class="slds-form-element slds-m-bottom_medium">
+                                    <lightning-input class="paymentamount" type="number" step="0.01" label="Payment Amount"
+                                       value={paymentAmount} onchange={handlePaymentAmountChange}
+                                       disabled={isPaymentAmountDisabled}>
+                                    </lightning-input>
+                                    <template if:true={paymentHelp}>
+                                       <div class="slds-form-element__help">{paymentHelp}</div>
+                                    </template>
+                                    <lightning-input class="overridepayment" type="checkbox" label="Override Payment Amount"
+                                       checked={overridePayment} onchange={handleOverridePaymentChange}
+                                       disabled={isOverridePaymentDisabled}>
+                                    </lightning-input>
+                                 </div>
                               </template>
                               <template if:true={payOnly}>
                                  <div class="slds-form-element">
