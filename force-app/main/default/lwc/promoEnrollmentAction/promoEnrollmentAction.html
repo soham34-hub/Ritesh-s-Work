@@ -126,7 +126,7 @@
                <!-- ===================== -->
                <!-- RECORD EDIT FORM -->
                <!-- ===================== -->
-               <lightning-record-edit-form object-api-name="Enrollment_Activity__c" record-id={editingRecordId}
+               <lightning-record-edit-form object-api-name="Enrollment_Activity__c" record-id={editingRecordId} density="comfy"
                   onload={handleLoad} onsubmit={handleSubmit} onsuccess={handleSuccess} onerror={handleError}>
                   <div class="slds-grid slds-gutters">
                      <!-- ===================== -->
@@ -153,12 +153,15 @@
 
                         <!-- ✅ DYNAMIC LEFT FIELDS -->
                         <template for:each={leftDynamicFields} for:item="f">
+                           <!-- US2230811: do not show the entry without a label (empty space in Reward Reversal) -->
+                           <template if:true={f.label}>
                            <div key={f.api} class="slds-form-element slds-m-bottom_medium">
                               <label class="slds-form-element__label">{f.label}</label>
                               <lightning-input-field field-name={f.api} value={f.value} disabled={f.disabled} data-field={f.api}
                                  variant="label-hidden"> 
                               </lightning-input-field> <!--MCPH2 Adde value attribute -->
                            </div>
+                           </template>
                         </template>
                         <!-- US2230811: SELECT ACCOUNT -->
                         <div class="slds-form-element slds-m-bottom_medium">
