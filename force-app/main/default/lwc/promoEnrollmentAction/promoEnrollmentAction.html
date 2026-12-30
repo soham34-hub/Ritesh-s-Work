@@ -223,7 +223,7 @@
                         <template for:each={rightDynamicFieldsForRender} for:item="f">
                            <div key={f.api} class="slds-form-element slds-m-bottom_medium">
                               <template if:true={payReversalOnly}>
-                                 <div class="slds-form-element">
+                                 <div class="slds-form-element slds-m-bottom_medium">
                                     <label class="slds-form-element__label">
                                        <abbr class="slds-required" title="required">*</abbr>
                                        Offer Code
@@ -237,7 +237,6 @@
                                  </div>
                               </template>
                               <div class="slds-form-element slds-m-bottom_medium">
-                                 <label class="slds-form-element__label"></label>
                                  <lightning-input-field field-name="Req_Reason_Code__c" value={selectedReasonCode}
                                     onchange={handleReasonCodeChange} disabled={isKeyFieldsDisabled}>
                                  </lightning-input-field>

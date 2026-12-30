@@ -55,3 +55,8 @@
     --picker-pad-y: 0.95rem;
   }
 }
+
+/* Space for the open dropdown (five rewards) when the selected reward has no transactions */
+:host .empty-transactions {
+  min-height: 13rem;
+}

@@ -42,7 +42,7 @@
 
       <template if:false={hasRows}>
         <template if:true={hasOptions}>
-          <div class="slds-text-color_weak slds-text-align_center">No transactions for the selected reward.</div>
+          <div class="slds-text-color_weak slds-text-align_center empty-transactions">No transactions for the selected reward.</div>
         </template>
         <template if:false={hasOptions}>
           <div class="slds-text-color_weak slds-text-align_center">No rewards available.</div>
