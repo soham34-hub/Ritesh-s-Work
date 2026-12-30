@@ -133,20 +133,6 @@
                      <!-- LEFT COLUMN -->
                      <!-- ===================== -->
                      <div class="slds-col slds-size_1-of-2">
-                        <!-- US2230811: SELECT ACCOUNT -->
-                        <div class="slds-form-element slds-m-bottom_medium">
-                           <label class="slds-form-element__label">
-                              <abbr class="slds-required" title="required">*</abbr>
-                              Select Account
-                           </label>
-                           <div class="slds-form-element__control">
-                              <lightning-combobox class="selectaccount" label="Select Account"
-                                 variant="label-hidden" value={selectedAccount} options={accountOptions}
-                                 placeholder={accountPlaceholder} onchange={handleAccountChange}
-                                 disabled={isAccountDisabled}>
-                              </lightning-combobox>
-                           </div>
-                        </div>
                         <!-- ✅ PROMO CODE (MANUAL FIELD) -->
                         <template if:true={showPromoCode}>
                            <div class="slds-form-element slds-m-bottom_medium">
@@ -172,6 +158,42 @@
                               <lightning-input-field field-name={f.api} value={f.value} disabled={f.disabled} data-field={f.api}
                                  variant="label-hidden"> 
                               </lightning-input-field> <!--MCPH2 Adde value attribute -->
+                           </div>
+                        </template>
+                        <!-- US2230811: SELECT ACCOUNT -->
+                        <div class="slds-form-element slds-m-bottom_medium">
+                           <label class="slds-form-element__label">
+                              <abbr class="slds-required" title="required">*</abbr>
+                              Select Account
+                           </label>
+                           <div class="slds-form-element__control">
+                              <lightning-combobox class="selectaccount" label="Select Account"
+                                 variant="label-hidden" value={selectedAccount} options={accountOptions}
+                                 placeholder={accountPlaceholder} onchange={handleAccountChange}
+                                 disabled={isAccountDisabled}>
+                              </lightning-combobox>
+                           </div>
+                        </div>
+                        <!-- US2230831: PAYMENT AMOUNT AND OVERRIDE -->
+                        <template if:true={payReversalOnly}>
+                           <div class="slds-form-element slds-m-bottom_medium">
+                              <div class="slds-grid slds-grid_vertical-align-end">
+                                 <div class="slds-size_7-of-12 slds-p-right_medium">
+                                    <lightning-input class="paymentamount" type="number" step="0.01" label="Payment Amount"
+                                       value={paymentAmount} onchange={handlePaymentAmountChange}
+                                       disabled={isPaymentAmountDisabled}>
+                                    </lightning-input>
+                                 </div>
+                                 <div class="slds-size_5-of-12">
+                                    <lightning-input class="overridepayment" type="checkbox" label="Override Payment Amount"
+                                       checked={overridePayment} onchange={handleOverridePaymentChange}
+                                       disabled={isOverridePaymentDisabled}>
+                                    </lightning-input>
+                                 </div>
+                              </div>
+                              <template if:true={paymentHelp}>
+                                 <div class="slds-form-element__help">{paymentHelp}</div>
+                              </template>
                            </div>
                         </template>
                         <template if:true={enrollReversalOnly}>
@@ -235,20 +257,6 @@
                                        {rewardHelp}
                                     </div>
                                  </template>
-                                 <!-- US2230831: PAYMENT AMOUNT AND OVERRIDE -->
-                                 <div class="slds-form-element slds-m-bottom_medium">
-                                    <lightning-input class="paymentamount" type="number" step="0.01" label="Payment Amount"
-                                       value={paymentAmount} onchange={handlePaymentAmountChange}
-                                       disabled={isPaymentAmountDisabled}>
-                                    </lightning-input>
-                                    <template if:true={paymentHelp}>
-                                       <div class="slds-form-element__help">{paymentHelp}</div>
-                                    </template>
-                                    <lightning-input class="overridepayment" type="checkbox" label="Override Payment Amount"
-                                       checked={overridePayment} onchange={handleOverridePaymentChange}
-                                       disabled={isOverridePaymentDisabled}>
-                                    </lightning-input>
-                                 </div>
                               </template>
                               <template if:true={payOnly}>
                                  <div class="slds-form-element">
